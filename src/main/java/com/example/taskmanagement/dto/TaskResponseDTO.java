@@ -2,12 +2,23 @@ package com.example.taskmanagement.dto;
 
 import com.example.taskmanagement.model.TaskStatus;
 
+import lombok.Setter;
+import lombok.Getter;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
 public class TaskResponseDTO {
     private Long id;
     private String title;
     private String description;
     private TaskStatus status;
     private Long userId;
+    private LocalDate dueDate;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public TaskResponseDTO() {
     }
@@ -17,53 +28,17 @@ public class TaskResponseDTO {
             String title,
             String description,
             TaskStatus status,
-            Long userId) {
+            Long userId,LocalDate dueDate,LocalDateTime createdAt,LocalDateTime updatedAt) {
 
         this.id = id;
         this.title = title;
         this.description = description;
         this.status = status;
         this.userId = userId;
+        this.dueDate = dueDate;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public TaskStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(TaskStatus status) {
-        this.status = status;
-    }
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
 
 }

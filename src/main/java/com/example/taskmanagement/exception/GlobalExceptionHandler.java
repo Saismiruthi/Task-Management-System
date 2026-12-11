@@ -35,29 +35,4 @@ public class GlobalExceptionHandler {
         Map<String, String> error = Map.of("error", "Conflict","message",exception.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
-
-    @ExceptionHandler(DuplicateEmailException.class)
-    public ResponseEntity<Map<String, String>> handleDuplicateEmail(
-            DuplicateEmailException exception) {
-
-        Map<String, String> error = Map.of(
-                "error", "Conflict",
-                "message", exception.getMessage()
-        );
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
-    }
-    @ExceptionHandler(InvalidTaskStatusException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidTaskStatus(
-            InvalidTaskStatusException exception) {
-
-        Map<String, String> error = Map.of(
-                "error", "Bad Request",
-                "message", exception.getMessage()
-        );
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
-    }
-
-
 }

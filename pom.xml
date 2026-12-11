@@ -102,6 +102,22 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- JAXB Runtime - Security Fix for CVE-2026-92877 -->
+        <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
+            <version>4.0.10</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- JAXB Core - Explicit security fix for CVE-2026-92877 -->
+        <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-core</artifactId>
+            <version>4.0.10</version>
+            <scope>runtime</scope>
+        </dependency>
+
     </dependencies>
 
     <build>

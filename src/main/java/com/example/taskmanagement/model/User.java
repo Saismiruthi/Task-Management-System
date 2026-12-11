@@ -1,46 +1,51 @@
 package com.example.taskmanagement.model;
 
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "users")
+@Getter
+@Setter
 public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(nullable = false, length = 50)
     private String name;
+
+    @Column(nullable = false, unique = true)
     private  String email;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public User()
     { }
 
-    public User(Long id,String name, String email)
+    public User(Long id,String name, String email,LocalDateTime createdAt,LocalDateTime updatedAt)
     {
         this.id = id;
         this.name = name;
         this.email = email;
-    }
-    public Long getId()
-    {
-        return id;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
-    public void setId(Long id)
+    @PrePersist
+    public void onCreate()
     {
-        this.id = id;
+        LocalDateTime now = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
     }
 
-    public String getName()
-    {
-        return name;
+    @PreUpdate
+    public void onUpdate() {
+        updatedAt = LocalDateTime.now();
     }
 
-    public void setName(String name)
-    {
-        this.name = name;
-    }
-
-    public String getEmail()
-    {
-        return  email;
-    }
-
-    public void setEmail(String email)
-    {
-        this.email = email;
-    }
 }

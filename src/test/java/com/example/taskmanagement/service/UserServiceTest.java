@@ -6,6 +6,7 @@ import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
 import com.example.taskmanagement.exception.UserHasTasksException;
+import com.example.taskmanagement.mapper.UserMapper;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -32,6 +34,9 @@ class UserServiceTest {
 
     @Mock
     private TaskRepository taskRepository;
+
+    @Spy
+    private UserMapper userMapper = new UserMapper();
 
     @InjectMocks
     private UserService userService;

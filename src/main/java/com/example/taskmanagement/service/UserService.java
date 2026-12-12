@@ -9,7 +9,7 @@ import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
-
+import com.example.taskmanagement.mapper.UserMapper;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -18,22 +18,17 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
+    private final UserMapper userMapper;
 
     public UserService(UserRepository userRepository,
-                       TaskRepository taskRepository) {
+                       TaskRepository taskRepository,
+                       UserMapper userMapper) {
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
+        this.userMapper = userMapper;
     }
 
-    private UserResponseDTO convertToDTO(User user) {
-        return new UserResponseDTO(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getCreatedAt(),
-                user.getUpdatedAt()
-        );
-    }
+
 
     public UserResponseDTO createUser(UserRequestDTO userDTO) {
 
@@ -47,14 +42,14 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
 
-        return convertToDTO(savedUser);
+        return userMapper.toResponseDTO(savedUser);
     }
 
     public List<UserResponseDTO> getAllUsers() {
 
         return userRepository.findAll()
                 .stream()
-                .map(this::convertToDTO)
+                .map(userMapper::toResponseDTO)
                 .toList();
     }
 
@@ -67,7 +62,7 @@ public class UserService {
                         )
                 );
 
-        return convertToDTO(user);
+        return userMapper.toResponseDTO(user);
     }
 
     public UserResponseDTO updateUser(Long id, UserRequestDTO userDTO) {
@@ -88,7 +83,7 @@ public class UserService {
         existingUser.setName(userDTO.getName());
         existingUser.setEmail(userDTO.getEmail());
         User savedUser = userRepository.save(existingUser);
-        return convertToDTO(savedUser);
+        return userMapper.toResponseDTO(savedUser);
     }
 
     public void deleteUser(Long id) {

@@ -10,12 +10,15 @@ import com.example.taskmanagement.model.TaskStatus;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
-
+import com.example.taskmanagement.mapper.TaskMapper;
+import com.example.taskmanagement.service.TaskStatusPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
+import java.util.List;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -35,6 +38,14 @@ class TaskServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Spy
+    private TaskMapper taskMapper = new TaskMapper();
+
+    @Spy
+    private TaskStatusPolicy taskStatusPolicy =
+            new TaskStatusPolicy(
+                    List.of(new CompletedTaskTransitionRule())
+            );
     @InjectMocks
     private TaskService taskService;
 

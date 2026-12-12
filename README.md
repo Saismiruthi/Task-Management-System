@@ -307,6 +307,13 @@ Common HTTP status codes include:
 | 404 Not Found | Requested resource does not exist |
 | 409 Conflict | Request conflicts with existing resource state |
 
+
+## Deployment Verification
+
+This project is deployed using Docker on Render with Aiven MySQL.
+
+Automatic deployment is enabled through Render whenever changes are merged into the main branch.
+
 ## License
 
 This project was developed as a backend development project using Java and Spring Boot.

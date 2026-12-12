@@ -1,119 +1,152 @@
-# Task Management API
+# Task Management System
 
-A RESTful backend application developed using **Java 17 and Spring Boot 4.2.0**. This application allows users to manage users and tasks through REST APIs with persistent MySQL database storage.
+A RESTful Task Management API built using **Java 17, Spring Boot, Spring Data JPA, and MySQL**. The application provides CRUD operations for users and tasks, task filtering, input validation, centralized exception handling, and persistent database storage.
+
+## Live Deployment
+
+**Production API:** https://task-management-system-rt4l.onrender.com
+
+**Local API:** http://localhost:8080
 
 ## Features
 
-- Create, retrieve, update and delete users.
-- Create, retrieve, update and delete tasks.
-- Search tasks by user ID.
-- Filter tasks by task status.
-- Persistent data storage using MySQL.
-- Object-relational mapping using Spring Data JPA and Hibernate.
+- Create, retrieve, update, and delete users.
+- Create, retrieve, update, and delete tasks.
+- Retrieve tasks assigned to a particular user.
+- Filter tasks by status.
+- MySQL database integration using Spring Data JPA and Hibernate.
 - Entity relationships between users and tasks.
-- Request and response DTOs.
-- Input validation using Jakarta Validation.
-- Global exception handling.
+- DTO-based request and response handling.
+- Input validation using Jakarta Bean Validation.
+- Centralized exception handling.
+- Custom business exceptions.
 - Constructor-based dependency injection.
+- Separation of responsibilities using SOLID principles.
 - Unit and integration testing.
-- Code coverage enforcement using JaCoCo.
+- JaCoCo code coverage verification.
+- Automated CI using GitHub Actions.
+- Deployment using Render.
 
 ## Technology Stack
 
-| Technology | Purpose |
+| Category | Technologies |
 |---|---|
-| Java 17 | Programming language |
-| Spring Boot 4.2.0 | Backend framework |
-| Spring Web MVC | REST API development |
-| Spring Data JPA | Database operations |
-| Hibernate | ORM framework |
-| MySQL | Production database |
-| H2 Database | Integration testing |
-| Jakarta Validation | Request validation |
-| JUnit 5 | Unit testing |
-| Mockito | Mocking dependencies |
-| Maven | Build and dependency management |
-| JaCoCo | Code coverage |
-| Postman | API testing |
-| Git and GitHub | Version control |
+| Language | Java 17 |
+| Framework | Spring Boot 4.2.0 |
+| Backend | Spring Web MVC |
+| ORM | Hibernate |
+| Persistence | Spring Data JPA |
+| Database | MySQL |
+| Validation | Jakarta Bean Validation |
+| Testing | JUnit 5, Mockito, Spring Boot Test |
+| Test Database | H2 |
+| Build Tool | Maven |
+| Code Coverage | JaCoCo |
+| API Testing | Postman |
+| CI/CD | GitHub Actions |
+| Deployment | Render |
+| Version Control | Git, GitHub |
+
+## Architecture
+
+The application follows a layered architecture:
+
+```text
+Client / Postman
+       |
+       v
+   Controller
+       |
+       v
+    Service
+       |
+       v
+   Repository
+       |
+       v
+   MySQL Database
+```
+
+Supporting components:
+
+- **DTOs:** Separate API request and response data from entity models.
+- **Mappers:** Handle conversion between entities and DTOs.
+- **Exception:** Centralized exception handling and custom exceptions.
+- **TaskStatusPolicy:** Encapsulates task status transition rules.
 
 ## Project Structure
 
 ```text
-taskmanagement/
+Task-Management-System/
+│
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
+│
 ├── postman/
 │   └── Task_Management_API.postman_collection.json
+│
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/taskmanagement/
 │   │   │   ├── controller/
 │   │   │   ├── dto/
 │   │   │   ├── exception/
+│   │   │   ├── mapper/
 │   │   │   ├── model/
 │   │   │   ├── repository/
-│   │   │   └── service/
+│   │   │   ├── service/
+│   │   │   └── TaskmanagementApplication.java
+│   │   │
 │   │   └── resources/
 │   │       └── application.properties
+│   │
 │   └── test/
-│       ├── java/com/example/taskmanagement/
-│       │   ├── controller/
-│       │   ├── dto/
-│       │   ├── exception/
-│       │   ├── integration/
-│       │   ├── repository/
-│       │   └── service/
-│       └── resources/
-│           └── application-test.properties
+│       └── java/com/example/taskmanagement/
+│           ├── controller/
+│           ├── dto/
+│           ├── exception/
+│           ├── mapper/
+│           ├── model/
+│           ├── repository/
+│           └── service/
+│
 ├── API_DOCUMENTATION.md
 ├── README.md
 ├── pom.xml
-├── mvnw
-└── mvnw.cmd
+└── mvnw
 ```
 
 ## Database Design
 
-The application uses MySQL for persistent data storage.
+The application uses two main entities:
 
-### User Entity
+**User**
+- `id`
+- `name`
+- `email`
+- `createdAt`
+- `updatedAt`
 
-| Field | Type | Description |
-|---|---|---|
-| id | Long | Primary key, auto-generated |
-| name | String | User's name |
-| email | String | User's unique email address |
-| createdAt | LocalDateTime | Record creation timestamp |
-| updatedAt | LocalDateTime | Last update timestamp |
-
-### Task Entity
-
-| Field | Type | Description |
-|---|---|---|
-| id | Long | Primary key, auto-generated |
-| title | String | Task title |
-| description | String | Task description |
-| status | TaskStatus | Current task status |
-| user | User | Associated user |
-| dueDate | LocalDate | Task due date |
-| createdAt | LocalDateTime | Record creation timestamp |
-| updatedAt | LocalDateTime | Last update timestamp |
+**Task**
+- `id`
+- `title`
+- `description`
+- `status`
+- `user`
+- `dueDate`
+- `createdAt`
+- `updatedAt`
 
 ### Entity Relationship
 
-- One user can have multiple tasks.
-- Each task belongs to one user.
-- The relationship is maintained using a foreign key in the tasks table.
+A user can have multiple tasks. Each task is associated with one user.
 
-### Task Status
+```text
+User (1) -------- (*) Task
+```
 
-The application supports three predefined task statuses:
-
-- `TODO`
-- `IN_PROGRESS`
-- `COMPLETED`
+The relationship is implemented using JPA entity mapping.
 
 ## API Endpoints
 
@@ -121,89 +154,70 @@ The application supports three predefined task statuses:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/users` | Create user |
-| GET | `/api/users` | Get all users |
-| GET | `/api/users/{id}` | Get user by ID |
-| PUT | `/api/users/{id}` | Update user |
-| DELETE | `/api/users/{id}` | Delete user |
+| POST | `/api/users` | Create a user |
+| GET | `/api/users` | Retrieve all users |
+| GET | `/api/users/{id}` | Retrieve a user |
+| PUT | `/api/users/{id}` | Update a user |
+| DELETE | `/api/users/{id}` | Delete a user |
 
 ### Task APIs
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/tasks` | Create task |
-| GET | `/api/tasks` | Get all tasks |
-| GET | `/api/tasks/{id}` | Get task by ID |
-| PUT | `/api/tasks/{id}` | Update task |
-| DELETE | `/api/tasks/{id}` | Delete task |
-| GET | `/api/tasks/user/{userId}` | Get tasks by user ID |
-| GET | `/api/tasks/status/{status}` | Get tasks by status |
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks` | Retrieve all tasks |
+| GET | `/api/tasks/{id}` | Retrieve a task |
+| PUT | `/api/tasks/{id}` | Update a task |
+| DELETE | `/api/tasks/{id}` | Delete a task |
+| GET | `/api/tasks/user/{userId}` | Retrieve tasks by user |
+| GET | `/api/tasks/status/{status}` | Retrieve tasks by status |
 
-For detailed request formats, response examples, validation rules and error handling, refer to [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for request bodies, response examples, validation rules, and error responses.
 
-## Database Setup
+## Task Status Values
 
-### 1. Install MySQL
+The application supports three task statuses:
 
-Install and start MySQL on your system.
+- `TODO`
+- `IN_PROGRESS`
+- `COMPLETED`
 
-### 2. Create the database
+## Validation and Business Rules
 
-Execute the following SQL command:
+- User name is required and must contain 2–50 characters.
+- Email is required and must have a valid email format.
+- Email addresses must be unique.
+- Task title is required and cannot exceed 100 characters.
+- Task status is required.
+- Every task must be assigned to an existing user.
+- A user cannot be deleted while tasks are assigned to that user.
+- Task status transitions are validated by the task status policy.
 
-```sql
-CREATE DATABASE task_management_db;
-```
-
-### 3. Configure database credentials
-
-The application reads the MySQL password from the `DB_PASSWORD` environment variable.
-
-**Windows PowerShell:**
-
-```powershell
-$env:DB_PASSWORD="your_mysql_password"
-```
-
-Make sure the configured MySQL username and password match your local MySQL account.
-
-The default username in the application configuration is `root`.
-
-### 4. Hibernate Configuration
-
-Hibernate manages the database schema using the JPA entity mappings.
-
-The application currently uses:
-
-```properties
-spring.jpa.hibernate.ddl-auto=update
-```
-
-This allows Hibernate to update the database schema based on entity changes.
-
-## How to Run
+## Run Locally
 
 ### Prerequisites
 
-- Java 17
-- MySQL
+- JDK 17 or later
 - Git
+- MySQL Server
+- Postman (optional)
 
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Saismiruthi/Task-Management-System.git
+cd Task-Management-System
 ```
 
-### 2. Open the project
+### 2. Configure MySQL
 
-Open the cloned project in IntelliJ IDEA or your preferred Java IDE.
+Create a MySQL database for the application.
 
-### 3. Configure the database
+Configure the database URL, username, and password in `src/main/resources/application.properties` or through the environment variables configured by your application.
 
-Follow the Database Setup instructions and configure the `DB_PASSWORD` environment variable.
+Do not commit real database credentials to GitHub.
 
-### 4. Run the application
+### 3. Run the application
 
 **Windows PowerShell:**
 
@@ -211,13 +225,13 @@ Follow the Database Setup instructions and configure the `DB_PASSWORD` environme
 .\mvnw.cmd spring-boot:run
 ```
 
-**Linux / macOS:**
+**macOS/Linux:**
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-The application runs at:
+The local API will be available at:
 
 ```text
 http://localhost:8080
@@ -225,95 +239,66 @@ http://localhost:8080
 
 ## Testing
 
-The project includes unit tests, repository tests, controller tests and integration tests.
-
-H2 is used as an in-memory database during testing, so the test suite does not require a running MySQL server.
-
-### Run all tests
-
-**Windows:**
+Run all tests:
 
 ```powershell
-.\mvnw.cmd clean test
+.\mvnw.cmd test
 ```
 
-**Linux / macOS:**
-
-```bash
-./mvnw clean test
-```
-
-### Run tests with coverage verification
+Run the complete Maven verification, including configured JaCoCo checks:
 
 ```powershell
 .\mvnw.cmd clean verify
 ```
 
-JaCoCo generates coverage reports and enforces the configured minimum coverage requirements:
-
-- Line coverage: 100%
-- Branch coverage: 100%
-
-### View the coverage report
-
-After running the tests, open:
+The JaCoCo HTML report is generated at:
 
 ```text
 target/site/jacoco/index.html
 ```
 
-## Continuous Integration
+The test suite uses H2 for database-backed tests, so a separate MySQL server is not required to execute those tests.
 
-The project uses GitHub Actions for continuous integration.
+## CI/CD
 
-The CI workflow:
+GitHub Actions is configured through:
 
-- Runs on pushes to `main` and `feature/**` branches.
-- Runs on pull requests targeting `main`.
-- Sets up Java 17.
-- Builds the application using Maven Wrapper.
-- Executes tests and JaCoCo coverage verification.
+```text
+.github/workflows/ci.yml
+```
 
-## Postman Collection
+The workflow automates the configured build and test checks when code is pushed or pull requests are created.
 
-Import the Postman collection from the `postman` folder into Postman to test the REST APIs.
+The application is deployed on Render.
 
-Recommended testing order:
+## Postman
 
-1. Create a user.
-2. Retrieve the created user.
-3. Create a task using the user's ID.
-4. Retrieve all tasks.
-5. Search tasks by user ID.
-6. Filter tasks by status.
-7. Update a task.
-8. Delete the task.
-9. Delete the user.
+Import the collection:
 
-A user with assigned tasks cannot be deleted until those tasks are removed.
+```text
+postman/Task_Management_API.postman_collection.json
+```
 
-## Exception Handling
+Set the collection variable `baseUrl` to either:
 
-The application provides centralized exception handling using `@RestControllerAdvice`.
+**Production**
+```text
+https://task-management-system-rt4l.onrender.com
+```
 
-Common HTTP status codes include:
+**Local**
+```text
+http://localhost:8080
+```
 
-| Status Code | Description |
-|---|---|
-| 200 OK | Request completed successfully |
-| 201 Created | Resource created successfully |
-| 204 No Content | Resource deleted successfully |
-| 400 Bad Request | Invalid request data |
-| 404 Not Found | Requested resource does not exist |
-| 409 Conflict | Request conflicts with existing resource state |
+Create a user before creating a task. Use the returned user ID in the task request.
 
+## Documentation
 
-## Deployment Verification
+- `README.md` – Project overview, architecture, setup, and deployment.
+- `API_DOCUMENTATION.md` – Detailed API reference.
+- `postman/Task_Management_API.postman_collection.json` – Postman collection.
 
-This project is deployed using Docker on Render with Aiven MySQL.
-
-Automatic deployment is enabled through Render whenever changes are merged into the main branch.
-Final CD verification: confirming automatic deployment after merging changes into main.
 ## License
 
-This project was developed as a backend development project using Java and Spring Boot.
+No license has been specified for this project yet.

@@ -2,19 +2,25 @@
 
 ## 1. Overview
 
-The Task Management API is a RESTful backend application developed using Java 17 and Spring Boot 4.2.0. It allows clients to manage users and tasks through REST endpoints.
+The Task Management API is a RESTful backend application developed using Java 17 and Spring Boot.
 
-**Base URL:** `http://localhost:8080`
+It provides endpoints to manage users and their tasks, with MySQL persistence through Spring Data JPA and Hibernate.
 
-**Content Type:** `application/json`
+### Base URLs
 
-**Database:** MySQL
+**Production**
 
-**Persistence:** Spring Data JPA and Hibernate
+```text
+https://task-management-system-rt4l.onrender.com
+```
 
-The application uses MySQL for persistent data storage. User and Task entities are mapped using JPA, and Hibernate manages database operations.
+**Local**
 
-H2 in-memory database is used separately for integration testing.
+```text
+http://localhost:8080
+```
+
+**Content-Type:** `application/json`
 
 ## 2. Data Models
 
@@ -22,39 +28,36 @@ H2 in-memory database is used separately for integration testing.
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | Long | Server-generated user identifier |
-| `name` | String | User's name |
-| `email` | String | User's unique email address |
-| `createdAt` | LocalDateTime | Record creation timestamp |
+| `id` | Long | Unique user identifier |
+| `name` | String | User name |
+| `email` | String | User email address |
+| `createdAt` | LocalDateTime | Creation timestamp |
 | `updatedAt` | LocalDateTime | Last update timestamp |
 
 ### 2.2 Task
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | Long | Server-generated task identifier |
+| `id` | Long | Unique task identifier |
 | `title` | String | Task title |
-| `description` | String | Task description; optional |
+| `description` | String | Task description |
 | `status` | TaskStatus | Current task status |
-| `userId` | Long | ID of the user assigned to the task |
+| `userId` | Long | Assigned user's identifier |
 | `dueDate` | LocalDate | Task due date |
-| `createdAt` | LocalDateTime | Record creation timestamp |
+| `createdAt` | LocalDateTime | Creation timestamp |
 | `updatedAt` | LocalDateTime | Last update timestamp |
 
-### 2.3 TaskStatus Values
+### 2.3 TaskStatus
 
-The application supports the following predefined task statuses:
+The supported values are:
 
-- `TODO`
-- `IN_PROGRESS`
-- `COMPLETED`
+```text
+TODO
+IN_PROGRESS
+COMPLETED
+```
 
-### 2.4 Entity Relationship
-
-- One user can have multiple tasks.
-- Each task belongs to one user.
-- The relationship is maintained using a foreign key in the tasks table.
-- JPA manages the relationship between the User and Task entities.
+Use the exact enum spelling in JSON request bodies and status URLs.
 
 ## 3. User APIs
 
@@ -64,7 +67,7 @@ The application supports the following predefined task statuses:
 
 Creates a new user.
 
-**Request Body:**
+Request body:
 
 ```json
 {
@@ -73,33 +76,32 @@ Creates a new user.
 }
 ```
 
-**Successful Response: 201 Created**
+Successful response: `201 Created`
 
 ```json
 {
   "id": 1,
   "name": "Anand",
   "email": "anand@example.com",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T10:30:00"
+  "createdAt": "2026-12-12T10:00:00",
+  "updatedAt": "2026-12-12T10:00:00"
 }
 ```
 
-**Validation:**
-
-- `name` is required.
-- `name` must be between 2 and 50 characters.
-- `email` is required.
-- `email` must have a valid email format.
-- Email addresses must be unique.
+Validation:
+- Name is required.
+- Name must contain 2–50 characters.
+- Email is required.
+- Email must have a valid format.
+- Email must be unique.
 
 ### 3.2 Get All Users
 
 **GET** `/api/users`
 
-Returns all registered users.
+Returns all users.
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
 ```json
 [
@@ -107,13 +109,13 @@ Returns all registered users.
     "id": 1,
     "name": "Anand",
     "email": "anand@example.com",
-    "createdAt": "2026-12-11T10:30:00",
-    "updatedAt": "2026-12-11T10:30:00"
+    "createdAt": "2026-12-12T10:00:00",
+    "updatedAt": "2026-12-12T10:00:00"
   }
 ]
 ```
 
-If there are no users, the response is an empty array:
+If no users exist, the response is an empty array:
 
 ```json
 []
@@ -123,33 +125,33 @@ If there are no users, the response is an empty array:
 
 **GET** `/api/users/{id}`
 
-Example: `GET /api/users/1`
+Example:
 
-Retrieves a user using the specified ID.
+```text
+GET /api/users/1
+```
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
 ```json
 {
   "id": 1,
   "name": "Anand",
   "email": "anand@example.com",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T10:30:00"
+  "createdAt": "2026-12-12T10:00:00",
+  "updatedAt": "2026-12-12T10:00:00"
 }
 ```
 
-If the user does not exist, the API returns `404 Not Found`.
+Returns `404 Not Found` if the user does not exist.
 
 ### 3.4 Update User
 
 **PUT** `/api/users/{id}`
 
-Updates the editable fields of an existing user.
+Updates an existing user.
 
-Example: `PUT /api/users/1`
-
-**Request Body:**
+Request body:
 
 ```json
 {
@@ -158,47 +160,38 @@ Example: `PUT /api/users/1`
 }
 ```
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
 ```json
 {
   "id": 1,
   "name": "Anand Kumar",
   "email": "anand.kumar@example.com",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T11:00:00"
+  "createdAt": "2026-12-12T10:00:00",
+  "updatedAt": "2026-12-12T11:00:00"
 }
 ```
 
-The ID is supplied in the URL and is not included in the request DTO.
+The ID is supplied in the URL, not in the request body.
 
-Validation rules are the same as Create User. The email must also satisfy the application's uniqueness constraint.
+The same validation rules as Create User apply.
 
 ### 3.5 Delete User
 
 **DELETE** `/api/users/{id}`
 
-Example: `DELETE /api/users/1`
+Example:
 
-Deletes the specified user.
-
-**Successful Response: 204 No Content**
-
-The response has an empty body.
-
-**Possible Errors:**
-
-- `404 Not Found` if the user does not exist.
-- `409 Conflict` if one or more tasks are assigned to the user.
-
-Example conflict response:
-
-```json
-{
-  "error": "Conflict",
-  "message": "Cannot delete user with ID: 1 because tasks are assigned to this user"
-}
+```text
+DELETE /api/users/1
 ```
+
+Successful response: `204 No Content`
+
+Possible errors:
+
+- `404 Not Found` – User does not exist.
+- `409 Conflict` – User still has assigned tasks.
 
 ## 4. Task APIs
 
@@ -206,229 +199,211 @@ Example conflict response:
 
 **POST** `/api/tasks`
 
-Creates a new task assigned to an existing user.
+Creates a task assigned to an existing user.
 
-**Request Body:**
+Request body:
 
 ```json
 {
   "title": "Prepare API documentation",
-  "description": "Write README and endpoint documentation",
+  "description": "Write API documentation",
   "status": "TODO",
   "userId": 1,
-  "dueDate": "2026-12-15"
+  "dueDate": "2026-12-20"
 }
 ```
 
-**Successful Response: 201 Created**
+Successful response: `201 Created`
 
 ```json
 {
   "id": 1,
   "title": "Prepare API documentation",
-  "description": "Write README and endpoint documentation",
+  "description": "Write API documentation",
   "status": "TODO",
   "userId": 1,
-  "dueDate": "2026-12-15",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T10:30:00"
+  "dueDate": "2026-12-20",
+  "createdAt": "2026-12-12T10:00:00",
+  "updatedAt": "2026-12-12T10:00:00"
 }
 ```
 
-**Validation:**
-
-- `title` is required.
-- `title` cannot exceed 100 characters.
-- `status` is required and must be a valid TaskStatus value.
-- `userId` is required and must identify an existing user.
-- `description` is optional.
-- `dueDate` represents the task's due date and uses the `yyyy-MM-dd` format.
-
-If the specified user does not exist, the API returns `404 Not Found`.
+Validation:
+- Title is required.
+- Title cannot exceed 100 characters.
+- Status is required.
+- User ID is required.
+- User ID must refer to an existing user.
+- Description is optional.
+- Due date is optional.
 
 ### 4.2 Get All Tasks
 
 **GET** `/api/tasks`
 
-Returns all tasks stored in the database.
+Returns all tasks.
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
 ```json
 [
   {
     "id": 1,
     "title": "Prepare API documentation",
-    "description": "Write README and endpoint documentation",
+    "description": "Write API documentation",
     "status": "TODO",
     "userId": 1,
-    "dueDate": "2026-12-15",
-    "createdAt": "2026-12-11T10:30:00",
-    "updatedAt": "2026-12-11T10:30:00"
+    "dueDate": "2026-12-20",
+    "createdAt": "2026-12-12T10:00:00",
+    "updatedAt": "2026-12-12T10:00:00"
   }
 ]
 ```
 
-If there are no tasks, the response is an empty array:
-
-```json
-[]
-```
+If no tasks exist, the response is an empty array.
 
 ### 4.3 Get Task by ID
 
 **GET** `/api/tasks/{id}`
 
-Example: `GET /api/tasks/1`
+Example:
 
-Retrieves a task using its ID.
-
-**Successful Response: 200 OK**
-
-```json
-{
-  "id": 1,
-  "title": "Prepare API documentation",
-  "description": "Write README and endpoint documentation",
-  "status": "TODO",
-  "userId": 1,
-  "dueDate": "2026-12-15",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T10:30:00"
-}
+```text
+GET /api/tasks/1
 ```
 
-If the task does not exist, the API returns `404 Not Found`.
+Successful response: `200 OK`
+
+Returns the task details.
+
+Returns `404 Not Found` if the task does not exist.
 
 ### 4.4 Update Task
 
 **PUT** `/api/tasks/{id}`
 
-Updates the task fields for the specified task ID.
+Updates an existing task.
 
-Example: `PUT /api/tasks/1`
-
-**Request Body:**
+Request body:
 
 ```json
 {
   "title": "Complete API documentation",
-  "description": "Finish and review endpoint documentation",
+  "description": "Review and finish the API documentation",
   "status": "IN_PROGRESS",
   "userId": 1,
-  "dueDate": "2026-12-18"
+  "dueDate": "2026-12-22"
 }
 ```
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
-```json
-{
-  "id": 1,
-  "title": "Complete API documentation",
-  "description": "Finish and review endpoint documentation",
-  "status": "IN_PROGRESS",
-  "userId": 1,
-  "dueDate": "2026-12-18",
-  "createdAt": "2026-12-11T10:30:00",
-  "updatedAt": "2026-12-11T11:00:00"
-}
-```
+Returns the updated task details.
 
-The task ID is supplied in the URL.
+The task ID is supplied in the URL. The user ID must refer to an existing user.
 
-The `userId` must identify an existing user.
+The task status policy validates permitted status transitions.
 
 ### 4.5 Delete Task
 
 **DELETE** `/api/tasks/{id}`
 
-Example: `DELETE /api/tasks/1`
+Example:
 
-Deletes the specified task.
+```text
+DELETE /api/tasks/1
+```
 
-**Successful Response: 204 No Content**
+Successful response: `204 No Content`
 
-The response has an empty body.
-
-If the task does not exist, the API returns `404 Not Found`.
+Returns `404 Not Found` if the task does not exist.
 
 ### 4.6 Get Tasks by User ID
 
 **GET** `/api/tasks/user/{userId}`
 
-Example: `GET /api/tasks/user/1`
+Example:
 
-Returns all tasks assigned to the specified user.
+```text
+GET /api/tasks/user/1
+```
 
-**Successful Response: 200 OK**
+Returns tasks assigned to the specified user.
+
+Successful response: `200 OK`
 
 ```json
 [
   {
     "id": 1,
     "title": "Complete API documentation",
-    "description": "Finish and review endpoint documentation",
+    "description": "Review the documentation",
     "status": "IN_PROGRESS",
     "userId": 1,
-    "dueDate": "2026-12-18",
-    "createdAt": "2026-12-11T10:30:00",
-    "updatedAt": "2026-12-11T11:00:00"
+    "dueDate": "2026-12-22",
+    "createdAt": "2026-12-12T10:00:00",
+    "updatedAt": "2026-12-12T11:00:00"
   }
 ]
 ```
 
-If the user does not exist, the API returns `404 Not Found`.
-
 If the user exists but has no tasks, the response is an empty array.
+
+Returns `404 Not Found` if the user does not exist.
 
 ### 4.7 Get Tasks by Status
 
 **GET** `/api/tasks/status/{status}`
 
-Examples:
+Example:
 
-- `GET /api/tasks/status/TODO`
-- `GET /api/tasks/status/IN_PROGRESS`
-- `GET /api/tasks/status/COMPLETED`
+```text
+GET /api/tasks/status/IN_PROGRESS
+```
 
-Returns all tasks matching the specified status.
+Returns tasks matching the specified status.
 
-**Successful Response: 200 OK**
+Successful response: `200 OK`
 
 ```json
 [
   {
     "id": 1,
     "title": "Complete API documentation",
-    "description": "Finish and review endpoint documentation",
+    "description": "Review the documentation",
     "status": "IN_PROGRESS",
     "userId": 1,
-    "dueDate": "2026-12-18",
-    "createdAt": "2026-12-11T10:30:00",
-    "updatedAt": "2026-12-11T11:00:00"
+    "dueDate": "2026-12-22",
+    "createdAt": "2026-12-12T10:00:00",
+    "updatedAt": "2026-12-12T11:00:00"
   }
 ]
 ```
 
-Use the exact enum value. Invalid status values may be rejected during request conversion or validation.
+Supported status values:
+
+- `TODO`
+- `IN_PROGRESS`
+- `COMPLETED`
 
 ## 5. HTTP Status Codes
 
-| Status | Meaning | Typical Use |
-|---|---|---|
-| `200 OK` | Request succeeded | GET and successful PUT |
-| `201 Created` | Resource created | Successful POST |
-| `204 No Content` | Request succeeded without a response body | Successful DELETE |
-| `400 Bad Request` | Invalid request data | DTO validation failure |
-| `404 Not Found` | Resource does not exist | Unknown user or task ID |
-| `409 Conflict` | Request conflicts with existing resource state | Duplicate email or deleting a user with assigned tasks |
+| Status | Meaning |
+|---|---|
+| `200 OK` | Request completed successfully |
+| `201 Created` | Resource created successfully |
+| `204 No Content` | Resource deleted successfully |
+| `400 Bad Request` | Request validation failed |
+| `404 Not Found` | Requested resource does not exist |
+| `409 Conflict` | Request conflicts with existing data or business rules |
 
-## 6. Error Response Examples
+## 6. Error Handling
 
-### 6.1 Resource Not Found — 404
+The application uses centralized exception handling through `@RestControllerAdvice`.
 
-Example response:
+### 6.1 Resource Not Found – 404
+
+Example:
 
 ```json
 {
@@ -437,11 +412,9 @@ Example response:
 }
 ```
 
-### 6.2 Validation Failure — 400
+### 6.2 Validation Failure – 400
 
-The global exception handler returns validation errors associated with invalid request fields.
-
-Example response:
+Example:
 
 ```json
 {
@@ -450,137 +423,109 @@ Example response:
 }
 ```
 
-The exact fields included depend on which validations fail.
+The returned fields depend on the validation errors.
 
-### 6.3 User Has Assigned Tasks — 409
+### 6.3 Conflict – 409
 
-Example response:
+A conflict may occur when:
+- Attempting to delete a user who still has tasks.
+- Attempting to create a user with an email address that already exists.
+- A task status transition violates the application's business rules.
 
-```json
-{
-  "error": "Conflict",
-  "message": "Cannot delete user with ID: 1 because tasks are assigned to this user"
-}
-```
+The exact error message depends on the exception raised.
 
-## 7. Database Configuration
+## 7. Database and Persistence
 
-The application uses MySQL as its primary database.
+The application uses:
 
-### Database Name
+- MySQL as the production relational database.
+- Spring Data JPA for repository operations.
+- Hibernate as the ORM implementation.
+- Entity relationships to associate tasks with users.
 
-`task_management_db`
+The `User` and `Task` entities are persisted in the database. Data is not limited to in-memory collections.
 
-Create the database using:
-
-```sql
-CREATE DATABASE task_management_db;
-```
-
-### Application Configuration
-
-The database connection is configured in `src/main/resources/application.properties`.
-
-The application reads the MySQL password from the `DB_PASSWORD` environment variable.
-
-Windows PowerShell:
-
-```powershell
-$env:DB_PASSWORD="your_mysql_password"
-```
-
-The default database username is `root`.
-
-Hibernate manages the database schema using the JPA entity mappings.
-
-### Testing Database
-
-H2 is used as an in-memory database for integration testing.
-
-The test database is configured separately in:
-
-`src/test/resources/application-test.properties`
-
-Tests use the H2 database and do not require a running MySQL server.
+Integration tests use H2 as a test database.
 
 ## 8. Recommended Testing Order
 
-Because tasks must reference an existing user, follow this order when testing the APIs:
-
 1. Create a user using `POST /api/users`.
 2. Copy the returned user ID.
-3. Create a task using `POST /api/tasks` and provide the user ID.
-4. Test `GET /api/users` and `GET /api/tasks`.
-5. Test retrieval by ID.
-6. Test task search by user ID and status.
-7. Test PUT updates for users and tasks.
-8. Delete the task.
-9. Delete the user.
+3. Create a task using `POST /api/tasks`.
+4. Pass the user ID in the task request.
+5. Retrieve all users and tasks.
+6. Retrieve individual users and tasks by ID.
+7. Retrieve tasks by user ID.
+8. Retrieve tasks by status.
+9. Update users and tasks.
+10. Delete the task.
+11. Delete the user.
 
-Also test:
+Also test invalid request bodies, duplicate email addresses, unknown IDs, and business-rule conflicts.
 
-- Invalid request bodies.
-- Unknown user and task IDs.
-- Duplicate email addresses.
-- Invalid task status values.
-- Attempting to delete a user who still has assigned tasks.
+## 9. Postman Collection
 
-## 9. Postman
+Import:
 
-Import the Postman collection from the `postman` folder into Postman.
-
-Set the collection variable `baseUrl` to:
-
-`http://localhost:8080`
-
-The example IDs in requests are illustrative. Use the IDs returned by your current POST requests.
-
-Unlike the previous in-memory implementation, application data is persisted in MySQL and is not cleared when the application restarts.
-
-## 10. Automated Testing and Code Coverage
-
-The project includes:
-
-- Controller unit tests.
-- Service unit tests.
-- DTO validation tests.
-- Repository tests.
-- Integration tests.
-
-JUnit 5 and Mockito are used for testing.
-
-JaCoCo is configured to generate code coverage reports and enforce minimum coverage requirements.
-
-Run all tests:
-
-```powershell
-.\mvnw.cmd clean test
+```text
+postman/Task_Management_API.postman_collection.json
 ```
 
-Run tests with coverage verification:
+Configure the collection variable `baseUrl`.
+
+Production:
+
+```text
+https://task-management-system-rt4l.onrender.com
+```
+
+Local:
+
+```text
+http://localhost:8080
+```
+
+Use the IDs returned by your actual POST requests rather than relying on illustrative IDs in examples.
+
+## 10. Testing Commands
+
+Run tests:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Run complete verification:
 
 ```powershell
 .\mvnw.cmd clean verify
 ```
 
-The configured minimum coverage requirements are:
+JaCoCo HTML report:
 
-- Line coverage: 100%
-- Branch coverage: 100%
+```text
+target/site/jacoco/index.html
+```
 
-The HTML coverage report is generated at:
+## 11. Deployment
 
-`target/site/jacoco/index.html`
+The backend is deployed on Render.
 
-## 11. Continuous Integration
+Production base URL:
 
-The project uses GitHub Actions for continuous integration.
+```text
+https://task-management-system-rt4l.onrender.com
+```
 
-The CI workflow:
+All production API endpoints use this base URL followed by their respective paths.
 
-- Runs on pushes to `main` and `feature/**` branches.
-- Runs on pull requests targeting `main`.
-- Sets up Java 17.
-- Builds the application using Maven Wrapper.
-- Executes unit and integration tests.
-- Enforces JaCoCo coverage verification.
+For example:
+
+```text
+https://task-management-system-rt4l.onrender.com/api/users
+```
+
+```text
+https://task-management-system-rt4l.onrender.com/api/tasks
+```
+

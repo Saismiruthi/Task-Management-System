@@ -313,7 +313,7 @@ Common HTTP status codes include:
 This project is deployed using Docker on Render with Aiven MySQL.
 
 Automatic deployment is enabled through Render whenever changes are merged into the main branch.
-
+Final CD verification: confirming automatic deployment after merging changes into main.
 ## License
 
 This project was developed as a backend development project using Java and Spring Boot.

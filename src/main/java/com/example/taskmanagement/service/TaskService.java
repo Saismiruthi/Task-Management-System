@@ -3,13 +3,13 @@ package com.example.taskmanagement.service;
 
 import com.example.taskmanagement.dto.TaskRequestDTO;
 import com.example.taskmanagement.dto.TaskResponseDTO;
-import com.example.taskmanagement.exception.InvalidTaskStatusException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
 import com.example.taskmanagement.model.Task;
 import com.example.taskmanagement.model.TaskStatus;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
+import com.example.taskmanagement.mapper.TaskMapper;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -19,25 +19,20 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final TaskMapper taskMapper;
+    private final TaskStatusPolicy taskStatusPolicy;
 
     public TaskService(TaskRepository taskRepository,
-                       UserRepository userRepository) {
+                       UserRepository userRepository,
+                       TaskMapper taskMapper,
+                       TaskStatusPolicy taskStatusPolicy) {
+
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.taskMapper = taskMapper;
+        this.taskStatusPolicy = taskStatusPolicy;
     }
 
-    private TaskResponseDTO convertToDTO(Task task) {
-        return new TaskResponseDTO(
-                task.getId(),
-                task.getTitle(),
-                task.getDescription(),
-                task.getStatus(),
-                task.getUser().getId(),
-                task.getDueDate(),
-                task.getCreatedAt(),
-                task.getUpdatedAt()
-        );
-    }
 
 
     public TaskResponseDTO createTask(TaskRequestDTO taskDTO) {
@@ -63,14 +58,14 @@ public class TaskService {
 
         Task savedTask = taskRepository.save(task);
 
-        return convertToDTO(savedTask);
+        return taskMapper.toResponseDTO(savedTask);
     }
 
 
     public List<TaskResponseDTO> getAllTasks() {
         return taskRepository.findAll()
                 .stream()
-                .map(this::convertToDTO)
+                .map(taskMapper::toResponseDTO)
                 .toList();
     }
 
@@ -82,7 +77,7 @@ public class TaskService {
                         "Task not found with ID: " + id
                 ));
 
-        return convertToDTO(task);
+        return taskMapper.toResponseDTO(task);
     }
 
 
@@ -106,14 +101,10 @@ public class TaskService {
                         )
                 );
 
-        // Prevent completed tasks from moving backwards
-        if (existingTask.getStatus() == TaskStatus.COMPLETED
-                && taskDTO.getStatus() != TaskStatus.COMPLETED) {
-
-            throw new InvalidTaskStatusException(
-                    "A completed task cannot be moved back to another status"
-            );
-        }
+        taskStatusPolicy.validateTransition(
+                existingTask.getStatus(),
+                taskDTO.getStatus()
+        );
 
         existingTask.setTitle(taskDTO.getTitle());
         existingTask.setDescription(taskDTO.getDescription());
@@ -123,7 +114,7 @@ public class TaskService {
 
         Task savedTask = taskRepository.save(existingTask);
 
-        return convertToDTO(savedTask);
+        return taskMapper.toResponseDTO(savedTask);
     }
 
 
@@ -149,7 +140,7 @@ public class TaskService {
 
         return taskRepository.findByUser_Id(userId)
                 .stream()
-                .map(this::convertToDTO)
+                .map(taskMapper::toResponseDTO)
                 .toList();
     }
 
@@ -164,7 +155,7 @@ public class TaskService {
 
         return taskRepository.findByStatus(status)
                 .stream()
-                .map(this::convertToDTO)
+                .map(taskMapper::toResponseDTO)
                 .toList();
     }
 }

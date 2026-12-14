@@ -6,6 +6,7 @@ import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
 import com.example.taskmanagement.exception.UserHasTasksException;
+import com.example.taskmanagement.mapper.UserMapper;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -32,6 +34,9 @@ class UserServiceTest {
 
     @Mock
     private TaskRepository taskRepository;
+
+    @Spy
+    private UserMapper userMapper = new UserMapper();
 
     @InjectMocks
     private UserService userService;
@@ -68,7 +73,6 @@ class UserServiceTest {
     @Test
     void shouldCreateUser_whenEmailIsUnique() {
 
-        // Arrange
         UserRequestDTO request = createUserRequest();
 
         when(userRepository.existsByEmailIgnoreCase("sais@example.com"))
@@ -81,10 +85,8 @@ class UserServiceTest {
                     return user;
                 });
 
-        // Act
         UserResponseDTO result = userService.createUser(request);
 
-        // Assert
         assertNotNull(result);
         assertEquals(10L, result.getId());
         assertEquals("Sais", result.getName());
@@ -97,19 +99,16 @@ class UserServiceTest {
     @Test
     void shouldThrowDuplicateEmailException_whenCreatingUserWithExistingEmail() {
 
-        // Arrange
         UserRequestDTO request = createUserRequest();
 
         when(userRepository.existsByEmailIgnoreCase("sais@example.com"))
                 .thenReturn(true);
 
-        // Act
         DuplicateEmailException exception = assertThrows(
                 DuplicateEmailException.class,
                 () -> userService.createUser(request)
         );
 
-        // Assert
         assertEquals("Email already exists", exception.getMessage());
 
         verify(userRepository, never()).save(any(User.class));
@@ -120,7 +119,6 @@ class UserServiceTest {
     @Test
     void shouldReturnAllUsers_whenUsersExist() {
 
-        // Arrange
         List<User> users = List.of(
                 createUser(10L, "Sais", "sais@example.com"),
                 createUser(11L, "Arun", "arun@example.com")
@@ -128,10 +126,8 @@ class UserServiceTest {
 
         when(userRepository.findAll()).thenReturn(users);
 
-        // Act
         List<UserResponseDTO> result = userService.getAllUsers();
 
-        // Assert
         assertNotNull(result);
         assertEquals(2, result.size());
         assertEquals("Sais", result.get(0).getName());
@@ -143,13 +139,10 @@ class UserServiceTest {
     @Test
     void shouldReturnEmptyList_whenNoUsersExist() {
 
-        // Arrange
         when(userRepository.findAll()).thenReturn(List.of());
 
-        // Act
         List<UserResponseDTO> result = userService.getAllUsers();
 
-        // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
@@ -161,16 +154,13 @@ class UserServiceTest {
     @Test
     void shouldReturnUser_whenUserExists() {
 
-        // Arrange
         User user = createUser();
 
         when(userRepository.findById(10L))
                 .thenReturn(Optional.of(user));
 
-        // Act
         UserResponseDTO result = userService.getUserById(10L);
 
-        // Assert
         assertNotNull(result);
         assertEquals(10L, result.getId());
         assertEquals("Sais", result.getName());
@@ -182,17 +172,14 @@ class UserServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUserDoesNotExist() {
 
-        // Arrange
         when(userRepository.findById(10L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> userService.getUserById(10L)
         );
 
-        // Assert
         assertEquals(
                 "User not found with ID: 10",
                 exception.getMessage()
@@ -206,7 +193,6 @@ class UserServiceTest {
     @Test
     void shouldUpdateUser_whenEmailRemainsUnchanged() {
 
-        // Arrange
         User existingUser = createUser();
         UserRequestDTO request = createUserRequest();
         request.setName("Sais Updated");
@@ -217,10 +203,8 @@ class UserServiceTest {
         when(userRepository.save(any(User.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         UserResponseDTO result = userService.updateUser(10L, request);
 
-        // Assert
         assertEquals("Sais Updated", result.getName());
         assertEquals("sais@example.com", result.getEmail());
 
@@ -234,7 +218,6 @@ class UserServiceTest {
     @Test
     void shouldUpdateUser_whenNewEmailIsUnique() {
 
-        // Arrange
         User existingUser = createUser();
         UserRequestDTO request = createUserRequest();
 
@@ -250,10 +233,8 @@ class UserServiceTest {
         when(userRepository.save(any(User.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         UserResponseDTO result = userService.updateUser(10L, request);
 
-        // Assert
         assertEquals("Sais Updated", result.getName());
         assertEquals("new@example.com", result.getEmail());
 
@@ -266,7 +247,6 @@ class UserServiceTest {
     @Test
     void shouldThrowDuplicateEmailException_whenUpdatingWithExistingEmail() {
 
-        // Arrange
         User existingUser = createUser();
         UserRequestDTO request = createUserRequest();
 
@@ -278,13 +258,11 @@ class UserServiceTest {
         when(userRepository.existsByEmailIgnoreCase("another@example.com"))
                 .thenReturn(true);
 
-        // Act
         DuplicateEmailException exception = assertThrows(
                 DuplicateEmailException.class,
                 () -> userService.updateUser(10L, request)
         );
 
-        // Assert
         assertEquals("Email already exists", exception.getMessage());
 
         verify(userRepository, never()).save(any(User.class));
@@ -293,19 +271,16 @@ class UserServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUpdatingMissingUser() {
 
-        // Arrange
         UserRequestDTO request = createUserRequest();
 
         when(userRepository.findById(10L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> userService.updateUser(10L, request)
         );
 
-        // Assert
         assertEquals(
                 "User not found with ID: 10",
                 exception.getMessage()
@@ -322,16 +297,13 @@ class UserServiceTest {
     @Test
     void shouldDeleteUser_whenUserExistsAndHasNoTasks() {
 
-        // Arrange
         when(userRepository.existsById(10L)).thenReturn(true);
 
         when(taskRepository.existsByUser_Id(10L))
                 .thenReturn(false);
 
-        // Act
         assertDoesNotThrow(() -> userService.deleteUser(10L));
 
-        // Assert
         verify(userRepository).existsById(10L);
         verify(taskRepository).existsByUser_Id(10L);
         verify(userRepository).deleteById(10L);
@@ -340,17 +312,14 @@ class UserServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenDeletingMissingUser() {
 
-        // Arrange
         when(userRepository.existsById(10L))
                 .thenReturn(false);
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> userService.deleteUser(10L)
         );
 
-        // Assert
         assertEquals(
                 "User not found with ID: 10",
                 exception.getMessage()
@@ -363,20 +332,17 @@ class UserServiceTest {
     @Test
     void shouldThrowUserHasTasksException_whenDeletingUserWithAssignedTasks() {
 
-        // Arrange
         when(userRepository.existsById(10L))
                 .thenReturn(true);
 
         when(taskRepository.existsByUser_Id(10L))
                 .thenReturn(true);
 
-        // Act
         UserHasTasksException exception = assertThrows(
                 UserHasTasksException.class,
                 () -> userService.deleteUser(10L)
         );
 
-        // Assert
         assertEquals(
                 "Cannot delete user with ID: 10 because tasks are assigned to this user",
                 exception.getMessage()

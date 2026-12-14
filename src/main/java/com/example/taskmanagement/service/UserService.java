@@ -3,9 +3,10 @@ package com.example.taskmanagement.service;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
+import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
 import com.example.taskmanagement.exception.UserHasTasksException;
-import com.example.taskmanagement.exception.DuplicateEmailException;
+import com.example.taskmanagement.mapper.UserMapper;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
@@ -20,21 +21,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
+    private final UserMapper userMapper;
 
-    public UserService(UserRepository userRepository,
-                       TaskRepository taskRepository) {
+    public UserService(
+            UserRepository userRepository,
+            TaskRepository taskRepository,
+            UserMapper userMapper) {
+
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
-    }
-
-    private UserResponseDTO convertToDTO(User user) {
-        return new UserResponseDTO(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getCreatedAt(),
-                user.getUpdatedAt()
-        );
+        this.userMapper = userMapper;
     }
 
     @Transactional
@@ -50,19 +46,21 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
 
-        return convertToDTO(savedUser);
+        return userMapper.toResponseDTO(savedUser);
     }
 
     @Transactional(readOnly = true)
     public List<UserResponseDTO> getAllUsers() {
+
         return userRepository.findAll()
                 .stream()
-                .map(this::convertToDTO)
+                .map(userMapper::toResponseDTO)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
+
         User user = userRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -70,7 +68,7 @@ public class UserService {
                         )
                 );
 
-        return convertToDTO(user);
+        return userMapper.toResponseDTO(user);
     }
 
     @Transactional
@@ -85,6 +83,7 @@ public class UserService {
 
         if (!existingUser.getEmail().equalsIgnoreCase(userDTO.getEmail())
                 && userRepository.existsByEmailIgnoreCase(userDTO.getEmail())) {
+
             throw new DuplicateEmailException("Email already exists");
         }
 
@@ -92,7 +91,8 @@ public class UserService {
         existingUser.setEmail(userDTO.getEmail());
 
         User savedUser = userRepository.save(existingUser);
-        return convertToDTO(savedUser);
+
+        return userMapper.toResponseDTO(savedUser);
     }
 
     @Transactional

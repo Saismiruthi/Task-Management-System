@@ -5,6 +5,7 @@ import com.example.taskmanagement.dto.TaskRequestDTO;
 import com.example.taskmanagement.dto.TaskResponseDTO;
 import com.example.taskmanagement.exception.InvalidTaskStatusException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
+import com.example.taskmanagement.mapper.TaskMapper;
 import com.example.taskmanagement.model.Task;
 import com.example.taskmanagement.model.TaskStatus;
 import com.example.taskmanagement.model.User;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -34,6 +36,15 @@ class TaskServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Spy
+    private TaskMapper taskMapper = new TaskMapper();
+
+    @Spy
+    private TaskStatusPolicy taskStatusPolicy =
+            new TaskStatusPolicy(
+                    List.of(new CompletedTaskTransitionRule())
+            );
 
     @InjectMocks
     private TaskService taskService;
@@ -84,16 +95,13 @@ class TaskServiceTest {
     @Test
     void shouldReturnTask_whenTaskExists() {
 
-        // Arrange
         Task task = createTask();
 
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.of(task));
 
-        // Act
         TaskResponseDTO result = taskService.getTaskById(1L);
 
-        // Assert
         assertNotNull(result);
         assertEquals(1L, result.getId());
         assertEquals("Complete testing", result.getTitle());
@@ -106,17 +114,14 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenTaskDoesNotExist() {
 
-        // Arrange
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.getTaskById(1L)
         );
 
-        // Assert
         assertEquals(
                 "Task not found with ID: 1",
                 exception.getMessage()
@@ -130,7 +135,6 @@ class TaskServiceTest {
     @Test
     void shouldCreateTask_whenValidRequestIsProvided() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
         User user = createUser();
 
@@ -144,10 +148,8 @@ class TaskServiceTest {
                     return saved;
                 });
 
-        // Act
         TaskResponseDTO result = taskService.createTask(request);
 
-        // Assert
         assertNotNull(result);
         assertEquals(1L, result.getId());
         assertEquals("Complete testing", result.getTitle());
@@ -161,17 +163,14 @@ class TaskServiceTest {
     @Test
     void shouldThrowIllegalArgumentException_whenCreatingTaskWithNullStatus() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
         request.setStatus(null);
 
-        // Act
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> taskService.createTask(request)
         );
 
-        // Assert
         assertEquals("Task Status cannot be null", exception.getMessage());
 
         verify(userRepository, never()).findById(any());
@@ -181,19 +180,16 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenCreatingTaskForMissingUser() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
 
         when(userRepository.findById(10L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.createTask(request)
         );
 
-        // Assert
         assertEquals("User not found with ID: 10", exception.getMessage());
 
         verify(taskRepository, never()).save(any());
@@ -204,7 +200,6 @@ class TaskServiceTest {
     @Test
     void shouldReturnAllTasks_whenTasksExist() {
 
-        // Arrange
         List<Task> tasks = List.of(
                 createTask(1L, TaskStatus.TODO),
                 createTask(2L, TaskStatus.COMPLETED)
@@ -212,10 +207,8 @@ class TaskServiceTest {
 
         when(taskRepository.findAll()).thenReturn(tasks);
 
-        // Act
         List<TaskResponseDTO> result = taskService.getAllTasks();
 
-        // Assert
         assertEquals(2, result.size());
         assertEquals(1L, result.get(0).getId());
         assertEquals(2L, result.get(1).getId());
@@ -226,13 +219,10 @@ class TaskServiceTest {
     @Test
     void shouldReturnEmptyList_whenNoTasksExist() {
 
-        // Arrange
         when(taskRepository.findAll()).thenReturn(List.of());
 
-        // Act
         List<TaskResponseDTO> result = taskService.getAllTasks();
 
-        // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
@@ -244,7 +234,6 @@ class TaskServiceTest {
     @Test
     void shouldUpdateTask_whenValidRequestIsProvided() {
 
-        // Arrange
         Task existingTask = createTask();
         TaskRequestDTO request = createTaskRequest();
         User user = createUser();
@@ -258,10 +247,8 @@ class TaskServiceTest {
         when(taskRepository.save(any(Task.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         TaskResponseDTO result = taskService.updateTask(1L, request);
 
-        // Assert
         assertNotNull(result);
         assertEquals("Complete testing", result.getTitle());
         assertEquals(TaskStatus.IN_PROGRESS, result.getStatus());
@@ -273,19 +260,16 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUpdatingMissingTask() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
 
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.updateTask(1L, request)
         );
 
-        // Assert
         assertEquals(
                 "Task not found with ID: 1",
                 exception.getMessage()
@@ -298,20 +282,17 @@ class TaskServiceTest {
     @Test
     void shouldThrowIllegalArgumentException_whenUpdatingWithNullStatus() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
         request.setStatus(null);
 
         when(taskRepository.findById(1L))
                 .thenReturn(Optional.of(createTask()));
 
-        // Act
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> taskService.updateTask(1L, request)
         );
 
-        // Assert
         assertEquals("Task Status cannot be null", exception.getMessage());
 
         verify(userRepository, never()).findById(any());
@@ -321,7 +302,6 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUpdatingWithMissingUser() {
 
-        // Arrange
         TaskRequestDTO request = createTaskRequest();
 
         when(taskRepository.findById(1L))
@@ -330,13 +310,11 @@ class TaskServiceTest {
         when(userRepository.findById(10L))
                 .thenReturn(Optional.empty());
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.updateTask(1L, request)
         );
 
-        // Assert
         assertEquals("User not found with ID: 10", exception.getMessage());
 
         verify(taskRepository, never()).save(any());
@@ -345,7 +323,6 @@ class TaskServiceTest {
     @Test
     void shouldThrowInvalidTaskStatusException_whenCompletedTaskMovesBackwards() {
 
-        // Arrange
         Task completedTask = createTask(1L, TaskStatus.COMPLETED);
         TaskRequestDTO request = createTaskRequest();
         request.setStatus(TaskStatus.TODO);
@@ -356,13 +333,11 @@ class TaskServiceTest {
         when(userRepository.findById(10L))
                 .thenReturn(Optional.of(createUser()));
 
-        // Act
         InvalidTaskStatusException exception = assertThrows(
                 InvalidTaskStatusException.class,
                 () -> taskService.updateTask(1L, request)
         );
 
-        // Assert
         assertEquals(
                 "A completed task cannot be moved back to another status",
                 exception.getMessage()
@@ -374,7 +349,6 @@ class TaskServiceTest {
     @Test
     void shouldAllowCompletedTaskToRemainCompleted_whenUpdatingTask() {
 
-        // Arrange
         Task completedTask = createTask(1L, TaskStatus.COMPLETED);
         TaskRequestDTO request = createTaskRequest();
         request.setStatus(TaskStatus.COMPLETED);
@@ -388,10 +362,8 @@ class TaskServiceTest {
         when(taskRepository.save(any(Task.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         TaskResponseDTO result = taskService.updateTask(1L, request);
 
-        // Assert
         assertEquals(TaskStatus.COMPLETED, result.getStatus());
 
         verify(taskRepository).save(completedTask);
@@ -402,13 +374,10 @@ class TaskServiceTest {
     @Test
     void shouldDeleteTask_whenTaskExists() {
 
-        // Arrange
         when(taskRepository.existsById(1L)).thenReturn(true);
 
-        // Act
         assertDoesNotThrow(() -> taskService.deleteTask(1L));
 
-        // Assert
         verify(taskRepository).existsById(1L);
         verify(taskRepository).deleteById(1L);
     }
@@ -416,16 +385,13 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenDeletingMissingTask() {
 
-        // Arrange
         when(taskRepository.existsById(1L)).thenReturn(false);
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.deleteTask(1L)
         );
 
-        // Assert
         assertEquals(
                 "Task not found with ID: 1",
                 exception.getMessage()
@@ -439,16 +405,13 @@ class TaskServiceTest {
     @Test
     void shouldReturnTasks_whenUserExists() {
 
-        // Arrange
         when(userRepository.existsById(10L)).thenReturn(true);
 
         when(taskRepository.findByUser_Id(10L))
                 .thenReturn(List.of(createTask()));
 
-        // Act
         List<TaskResponseDTO> result = taskService.getTasksByUserId(10L);
 
-        // Assert
         assertEquals(1, result.size());
         assertEquals(10L, result.get(0).getUserId());
 
@@ -458,16 +421,13 @@ class TaskServiceTest {
     @Test
     void shouldReturnEmptyList_whenUserHasNoTasks() {
 
-        // Arrange
         when(userRepository.existsById(10L)).thenReturn(true);
 
         when(taskRepository.findByUser_Id(10L))
                 .thenReturn(List.of());
 
-        // Act
         List<TaskResponseDTO> result = taskService.getTasksByUserId(10L);
 
-        // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
@@ -475,16 +435,13 @@ class TaskServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUserDoesNotExist() {
 
-        // Arrange
         when(userRepository.existsById(10L)).thenReturn(false);
 
-        // Act
         ResourceNotFoundException exception = assertThrows(
                 ResourceNotFoundException.class,
                 () -> taskService.getTasksByUserId(10L)
         );
 
-        // Assert
         assertEquals(
                 "User not found with ID: 10",
                 exception.getMessage()
@@ -498,15 +455,12 @@ class TaskServiceTest {
     @Test
     void shouldReturnTasks_whenStatusIsValid() {
 
-        // Arrange
         when(taskRepository.findByStatus(TaskStatus.TODO))
                 .thenReturn(List.of(createTask()));
 
-        // Act
         List<TaskResponseDTO> result =
                 taskService.getTasksByStatus(TaskStatus.TODO);
 
-        // Assert
         assertEquals(1, result.size());
         assertEquals(TaskStatus.TODO, result.get(0).getStatus());
 
@@ -516,31 +470,23 @@ class TaskServiceTest {
     @Test
     void shouldReturnEmptyList_whenNoTasksMatchStatus() {
 
-        // Arrange
         when(taskRepository.findByStatus(TaskStatus.COMPLETED))
                 .thenReturn(List.of());
 
-        // Act
         List<TaskResponseDTO> result =
                 taskService.getTasksByStatus(TaskStatus.COMPLETED);
 
-        // Assert
         assertTrue(result.isEmpty());
     }
 
     @Test
     void shouldThrowIllegalArgumentException_whenStatusIsNull() {
 
-        // Arrange
-        // No repository setup is required.
-
-        // Act
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> taskService.getTasksByStatus(null)
         );
 
-        // Assert
         assertEquals("Task Status cannot be null", exception.getMessage());
 
         verify(taskRepository, never()).findByStatus(any());
@@ -583,5 +529,4 @@ class TaskServiceTest {
 
         verify(taskRepository).searchTasksNative("TODO", 10L);
     }
-
 }

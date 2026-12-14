@@ -33,6 +33,8 @@ public class UserService {
         this.userMapper = userMapper;
     }
 
+    // ---------------- CREATE USER ----------------
+
     @Transactional
     public UserResponseDTO createUser(UserRequestDTO userDTO) {
 
@@ -49,6 +51,8 @@ public class UserService {
         return userMapper.toResponseDTO(savedUser);
     }
 
+    // ---------------- GET ALL USERS ----------------
+
     @Transactional(readOnly = true)
     public List<UserResponseDTO> getAllUsers() {
 
@@ -57,6 +61,8 @@ public class UserService {
                 .map(userMapper::toResponseDTO)
                 .toList();
     }
+
+    // ---------------- GET USER BY ID ----------------
 
     @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
@@ -70,6 +76,8 @@ public class UserService {
 
         return userMapper.toResponseDTO(user);
     }
+
+    // ---------------- UPDATE USER ----------------
 
     @Transactional
     public UserResponseDTO updateUser(Long id, UserRequestDTO userDTO) {
@@ -94,6 +102,8 @@ public class UserService {
 
         return userMapper.toResponseDTO(savedUser);
     }
+
+    // ---------------- DELETE USER ----------------
 
     @Transactional
     public void deleteUser(Long id) {

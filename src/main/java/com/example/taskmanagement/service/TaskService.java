@@ -36,6 +36,8 @@ public class TaskService {
         this.taskStatusPolicy = taskStatusPolicy;
     }
 
+    // CREATE TASK
+
     @Transactional
     public TaskResponseDTO createTask(TaskRequestDTO taskDTO) {
 
@@ -65,6 +67,8 @@ public class TaskService {
         return taskMapper.toResponseDTO(savedTask);
     }
 
+    // GET ALL TASKS
+
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getAllTasks() {
 
@@ -73,6 +77,8 @@ public class TaskService {
                 .map(taskMapper::toResponseDTO)
                 .toList();
     }
+
+    // GET TASK BY ID
 
     @Transactional(readOnly = true)
     public TaskResponseDTO getTaskById(Long id) {
@@ -86,6 +92,8 @@ public class TaskService {
 
         return taskMapper.toResponseDTO(task);
     }
+
+    // UPDATE TASK
 
     @Transactional
     public TaskResponseDTO updateTask(Long id, TaskRequestDTO taskDTO) {
@@ -110,7 +118,6 @@ public class TaskService {
                         )
                 );
 
-        // Validate task status transition using the policy.
         taskStatusPolicy.validateTransition(
                 existingTask.getStatus(),
                 taskDTO.getStatus()
@@ -127,6 +134,8 @@ public class TaskService {
         return taskMapper.toResponseDTO(savedTask);
     }
 
+    // DELETE TASK
+
     @Transactional
     public void deleteTask(Long id) {
 
@@ -138,6 +147,8 @@ public class TaskService {
 
         taskRepository.deleteById(id);
     }
+
+    // GET TASKS BY USER
 
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByUserId(Long userId) {
@@ -154,6 +165,8 @@ public class TaskService {
                 .toList();
     }
 
+    // GET TASKS BY STATUS
+
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByStatus(TaskStatus status) {
 
@@ -168,6 +181,8 @@ public class TaskService {
                 .map(taskMapper::toResponseDTO)
                 .toList();
     }
+
+    // NATIVE SQL SEARCH
 
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> searchTasksNative(

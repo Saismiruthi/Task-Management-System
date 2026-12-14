@@ -1,0 +1,42 @@
+
+name: Pull Request Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-validation:
+    name: Validate Pull Request
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          REGEX='^(feat|fix|docs|test|refactor|ci|chore|perf|style)(\([a-zA-Z0-9._-]+\))?: .{5,}$'
+
+          if [[ ! "$PR_TITLE" =~ $REGEX ]]; then
+            echo "Invalid PR title: $PR_TITLE"
+            exit 1
+          fi
+
+          echo "PR title is valid."
+
+      - name: Validate PR description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ -z "${PR_BODY//[[:space:]]/}" ]; then
+            echo "PR description cannot be empty."
+            exit 1
+          fi
+
+          echo "PR description is present."

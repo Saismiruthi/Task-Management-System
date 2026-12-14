@@ -1,0 +1,58 @@
+
+name: Commit Message Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commit-validation:
+    name: Validate Commit Messages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Validate commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          REGEX='^(feat|fix|docs|test|refactor|ci|chore|perf|style)(\([a-zA-Z0-9._-]+\))?: .{5,}$'
+
+          MERGE_BASE=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+
+          COMMITS=$(git log --format=%s "$MERGE_BASE..$HEAD_SHA")
+
+          if [ -z "$COMMITS" ]; then
+            echo "No commits found to validate."
+            exit 1
+          fi
+
+          FAILED=0
+
+          while IFS= read -r MESSAGE; do
+            if [[ "$MESSAGE" =~ $REGEX ]]; then
+              echo "Valid commit: $MESSAGE"
+            else
+              echo "Invalid commit: $MESSAGE"
+              FAILED=1
+            fi
+          done <<< "$COMMITS"
+
+          if [ "$FAILED" -eq 1 ]; then
+            echo "Commit message validation failed."
+            exit 1
+          fi
+
+          echo "All commit messages are valid."

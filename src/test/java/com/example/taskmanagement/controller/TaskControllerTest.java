@@ -248,4 +248,68 @@ class TaskControllerTest {
         verify(taskService).updateTask(
                 eq(1L), any(TaskRequestDTO.class));
     }
+
+
+    // ---------------- NATIVE SQL SEARCH ----------------
+
+    @Test
+    void shouldSearchNativeTasks_whenNoFiltersProvided() throws Exception {
+
+        when(taskService.searchTasksNative(null, null))
+                .thenReturn(List.of(createSampleTask()));
+
+        mockMvc.perform(get("/api/tasks/search/native"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Prepare report"));
+
+        verify(taskService).searchTasksNative(null, null);
+    }
+
+    @Test
+    void shouldSearchNativeTasks_whenStatusProvided() throws Exception {
+
+        when(taskService.searchTasksNative(TaskStatus.TODO, null))
+                .thenReturn(List.of(createSampleTask()));
+
+        mockMvc.perform(get("/api/tasks/search/native")
+                        .param("status", "TODO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("TODO"));
+
+        verify(taskService).searchTasksNative(TaskStatus.TODO, null);
+    }
+
+    @Test
+    void shouldSearchNativeTasks_whenUserIdProvided() throws Exception {
+
+        when(taskService.searchTasksNative(null, 10L))
+                .thenReturn(List.of(createSampleTask()));
+
+        mockMvc.perform(get("/api/tasks/search/native")
+                        .param("userId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(10));
+
+        verify(taskService).searchTasksNative(null, 10L);
+    }
+
+    @Test
+    void shouldSearchNativeTasks_whenBothFiltersProvided() throws Exception {
+
+        when(taskService.searchTasksNative(TaskStatus.TODO, 10L))
+                .thenReturn(List.of(createSampleTask()));
+
+        mockMvc.perform(get("/api/tasks/search/native")
+                        .param("status", "TODO")
+                        .param("userId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Prepare report"));
+
+        verify(taskService).searchTasksNative(TaskStatus.TODO, 10L);
+    }
+
 }

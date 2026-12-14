@@ -70,5 +70,18 @@ public class TaskController {
         List<TaskResponseDTO> tasks = taskService.getTasksByStatus(status);
         return ResponseEntity.ok(tasks);
     }
+
+
+    @GetMapping("/search/native")
+    public ResponseEntity<List<TaskResponseDTO>> searchTasksNative(
+            @RequestParam(required = false) TaskStatus status,
+            @RequestParam(required = false) Long userId) {
+
+        List<TaskResponseDTO> tasks =
+                taskService.searchTasksNative(status, userId);
+
+        return ResponseEntity.ok(tasks);
+    }
+
 }
 

@@ -3,14 +3,17 @@ package com.example.taskmanagement.service;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
+import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
 import com.example.taskmanagement.exception.UserHasTasksException;
-import com.example.taskmanagement.exception.DuplicateEmailException;
+import com.example.taskmanagement.mapper.UserMapper;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
-import com.example.taskmanagement.mapper.UserMapper;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
@@ -20,31 +23,37 @@ public class UserService {
     private final TaskRepository taskRepository;
     private final UserMapper userMapper;
 
-    public UserService(UserRepository userRepository,
-                       TaskRepository taskRepository,
-                       UserMapper userMapper) {
+    public UserService(
+            UserRepository userRepository,
+            TaskRepository taskRepository,
+            UserMapper userMapper) {
+
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
         this.userMapper = userMapper;
     }
 
+    // ---------------- CREATE USER ----------------
 
-
+    @Transactional
     public UserResponseDTO createUser(UserRequestDTO userDTO) {
 
         if (userRepository.existsByEmailIgnoreCase(userDTO.getEmail())) {
             throw new DuplicateEmailException("Email already exists");
         }
+
         User user = new User();
         user.setName(userDTO.getName());
         user.setEmail(userDTO.getEmail());
-
 
         User savedUser = userRepository.save(user);
 
         return userMapper.toResponseDTO(savedUser);
     }
 
+    // ---------------- GET ALL USERS ----------------
+
+    @Transactional(readOnly = true)
     public List<UserResponseDTO> getAllUsers() {
 
         return userRepository.findAll()
@@ -53,6 +62,9 @@ public class UserService {
                 .toList();
     }
 
+    // ---------------- GET USER BY ID ----------------
+
+    @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
 
         User user = userRepository.findById(id)
@@ -65,6 +77,9 @@ public class UserService {
         return userMapper.toResponseDTO(user);
     }
 
+    // ---------------- UPDATE USER ----------------
+
+    @Transactional
     public UserResponseDTO updateUser(Long id, UserRequestDTO userDTO) {
 
         User existingUser = userRepository.findById(id)
@@ -82,10 +97,15 @@ public class UserService {
 
         existingUser.setName(userDTO.getName());
         existingUser.setEmail(userDTO.getEmail());
+
         User savedUser = userRepository.save(existingUser);
+
         return userMapper.toResponseDTO(savedUser);
     }
 
+    // ---------------- DELETE USER ----------------
+
+    @Transactional
     public void deleteUser(Long id) {
 
         if (!userRepository.existsById(id)) {

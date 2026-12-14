@@ -12,6 +12,8 @@ import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
@@ -39,7 +41,7 @@ public class TaskService {
         );
     }
 
-
+    @Transactional
     public TaskResponseDTO createTask(TaskRequestDTO taskDTO) {
 
         if (taskDTO.getStatus() == null) {
@@ -66,7 +68,7 @@ public class TaskService {
         return convertToDTO(savedTask);
     }
 
-
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getAllTasks() {
         return taskRepository.findAll()
                 .stream()
@@ -74,7 +76,7 @@ public class TaskService {
                 .toList();
     }
 
-
+    @Transactional(readOnly = true)
     public TaskResponseDTO getTaskById(Long id) {
 
         Task task = taskRepository.findById(id)
@@ -85,7 +87,7 @@ public class TaskService {
         return convertToDTO(task);
     }
 
-
+    @Transactional
     public TaskResponseDTO updateTask(Long id, TaskRequestDTO taskDTO) {
 
         Task existingTask = taskRepository.findById(id)
@@ -126,7 +128,7 @@ public class TaskService {
         return convertToDTO(savedTask);
     }
 
-
+    @Transactional
     public void deleteTask(Long id) {
 
         if (!taskRepository.existsById(id)) {
@@ -138,7 +140,7 @@ public class TaskService {
         taskRepository.deleteById(id);
     }
 
-
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByUserId(Long userId) {
 
         if (!userRepository.existsById(userId)) {
@@ -153,7 +155,7 @@ public class TaskService {
                 .toList();
     }
 
-
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByStatus(TaskStatus status) {
 
         if (status == null) {
@@ -166,5 +168,22 @@ public class TaskService {
                 .stream()
                 .map(this::convertToDTO)
                 .toList();
+
+
     }
+    @Transactional(readOnly = true)
+    public List<TaskResponseDTO> searchTasksNative(
+            TaskStatus status,
+            Long userId) {
+
+        String statusValue = (status == null)
+                ? null
+                : status.name();
+
+        return taskRepository.searchTasksNative(statusValue, userId)
+                .stream()
+                .map(taskMapper::toResponseDTO)
+                .toList();
+    }
+
 }

@@ -11,6 +11,8 @@ import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
@@ -35,31 +37,32 @@ public class UserService {
         );
     }
 
+    @Transactional
     public UserResponseDTO createUser(UserRequestDTO userDTO) {
 
         if (userRepository.existsByEmailIgnoreCase(userDTO.getEmail())) {
             throw new DuplicateEmailException("Email already exists");
         }
+
         User user = new User();
         user.setName(userDTO.getName());
         user.setEmail(userDTO.getEmail());
-
 
         User savedUser = userRepository.save(user);
 
         return convertToDTO(savedUser);
     }
 
+    @Transactional(readOnly = true)
     public List<UserResponseDTO> getAllUsers() {
-
         return userRepository.findAll()
                 .stream()
                 .map(this::convertToDTO)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
-
         User user = userRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -70,6 +73,7 @@ public class UserService {
         return convertToDTO(user);
     }
 
+    @Transactional
     public UserResponseDTO updateUser(Long id, UserRequestDTO userDTO) {
 
         User existingUser = userRepository.findById(id)
@@ -81,16 +85,17 @@ public class UserService {
 
         if (!existingUser.getEmail().equalsIgnoreCase(userDTO.getEmail())
                 && userRepository.existsByEmailIgnoreCase(userDTO.getEmail())) {
-
             throw new DuplicateEmailException("Email already exists");
         }
 
         existingUser.setName(userDTO.getName());
         existingUser.setEmail(userDTO.getEmail());
+
         User savedUser = userRepository.save(existingUser);
         return convertToDTO(savedUser);
     }
 
+    @Transactional
     public void deleteUser(Long id) {
 
         if (!userRepository.existsById(id)) {

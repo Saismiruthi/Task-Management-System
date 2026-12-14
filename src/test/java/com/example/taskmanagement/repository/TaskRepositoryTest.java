@@ -133,4 +133,71 @@ class TaskRepositoryTest {
 
         assertFalse(result);
     }
+
+
+    // ---------------- NATIVE SQL QUERY TESTS ----------------
+
+    @Test
+    void shouldReturnAllTasks_whenNativeSearchFiltersAreNull() {
+
+        User user1 = createUser("native1@example.com");
+        User user2 = createUser("native2@example.com");
+
+        createTask(user1, "Task One", TaskStatus.TODO);
+        createTask(user2, "Task Two", TaskStatus.IN_PROGRESS);
+
+        List<Task> result =
+                taskRepository.searchTasksNative(null, null);
+
+        assertEquals(2, result.size());
+    }
+
+    @Test
+    void shouldFilterByStatus_whenUserIdIsNull() {
+
+        User user = createUser("native3@example.com");
+
+        createTask(user, "TODO Task", TaskStatus.TODO);
+        createTask(user, "Progress Task", TaskStatus.IN_PROGRESS);
+
+        List<Task> result =
+                taskRepository.searchTasksNative("TODO", null);
+
+        assertEquals(1, result.size());
+        assertEquals("TODO Task", result.get(0).getTitle());
+    }
+
+    @Test
+    void shouldFilterByUserId_whenStatusIsNull() {
+
+        User user1 = createUser("native4@example.com");
+        User user2 = createUser("native5@example.com");
+
+        createTask(user1, "User One Task", TaskStatus.TODO);
+        createTask(user2, "User Two Task", TaskStatus.TODO);
+
+        List<Task> result =
+                taskRepository.searchTasksNative(null, user1.getId());
+
+        assertEquals(1, result.size());
+        assertEquals("User One Task", result.get(0).getTitle());
+    }
+
+    @Test
+    void shouldFilterByStatusAndUserId_whenBothAreProvided() {
+
+        User user1 = createUser("native6@example.com");
+        User user2 = createUser("native7@example.com");
+
+        createTask(user1, "Matching Task", TaskStatus.TODO);
+        createTask(user1, "Different Status", TaskStatus.IN_PROGRESS);
+        createTask(user2, "Different User", TaskStatus.TODO);
+
+        List<Task> result =
+                taskRepository.searchTasksNative("TODO", user1.getId());
+
+        assertEquals(1, result.size());
+        assertEquals("Matching Task", result.get(0).getTitle());
+    }
+
 }

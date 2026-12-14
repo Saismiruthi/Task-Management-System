@@ -545,4 +545,43 @@ class TaskServiceTest {
 
         verify(taskRepository, never()).findByStatus(any());
     }
+
+    // ---------------- NATIVE SQL SEARCH ----------------
+
+    @Test
+    void shouldSearchTasksNative_whenStatusIsNull() {
+
+        Task task = createTask(1L, TaskStatus.TODO);
+
+        when(taskRepository.searchTasksNative(null, 10L))
+                .thenReturn(List.of(task));
+
+        List<TaskResponseDTO> result =
+                taskService.searchTasksNative(null, 10L);
+
+        assertEquals(1, result.size());
+        assertEquals(1L, result.get(0).getId());
+        assertEquals(TaskStatus.TODO, result.get(0).getStatus());
+
+        verify(taskRepository).searchTasksNative(null, 10L);
+    }
+
+    @Test
+    void shouldSearchTasksNative_whenStatusIsProvided() {
+
+        Task task = createTask(1L, TaskStatus.TODO);
+
+        when(taskRepository.searchTasksNative("TODO", 10L))
+                .thenReturn(List.of(task));
+
+        List<TaskResponseDTO> result =
+                taskService.searchTasksNative(TaskStatus.TODO, 10L);
+
+        assertEquals(1, result.size());
+        assertEquals(1L, result.get(0).getId());
+        assertEquals(TaskStatus.TODO, result.get(0).getStatus());
+
+        verify(taskRepository).searchTasksNative("TODO", 10L);
+    }
+
 }

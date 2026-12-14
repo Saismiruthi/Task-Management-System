@@ -9,7 +9,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "tasks")
+@Table(
+        name = "tasks",
+        indexes = {
+                @Index(
+                        name = "idx_tasks_status",
+                        columnList = "status"
+                ),
+                @Index(
+                        name = "idx_tasks_user_status",
+                        columnList = "user_id, status"
+                )
+        }
+)
 @Getter
 @Setter
 public class Task {

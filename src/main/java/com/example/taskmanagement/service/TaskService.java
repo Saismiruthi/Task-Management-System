@@ -182,7 +182,7 @@ public class TaskService {
 
         return taskRepository.searchTasksNative(statusValue, userId)
                 .stream()
-                .map(taskMapper::toResponseDTO)
+                .map(this::convertToDTO)
                 .toList();
     }
 

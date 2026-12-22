@@ -2,6 +2,7 @@
 package com.example.taskmanagement.controller;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
+import com.example.taskmanagement.dto.UserUpdateRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.service.UserService;
 
@@ -26,7 +27,8 @@ public class UserController {
     public ResponseEntity<UserResponseDTO> createUser(
             @Valid @RequestBody UserRequestDTO userDTO) {
 
-        UserResponseDTO createdUser = userService.createUser(userDTO);
+        UserResponseDTO createdUser =
+                userService.createUser(userDTO);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -36,24 +38,20 @@ public class UserController {
     @GetMapping
     public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
 
-        List<UserResponseDTO> users = userService.getAllUsers();
-
-        return ResponseEntity.ok(users);
+        return ResponseEntity.ok(userService.getAllUsers());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<UserResponseDTO> getUserById(
             @PathVariable Long id) {
 
-        UserResponseDTO user = userService.getUserById(id);
-
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(userService.getUserById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<UserResponseDTO> updateUser(
             @PathVariable Long id,
-            @Valid @RequestBody UserRequestDTO userDTO) {
+            @Valid @RequestBody UserUpdateRequestDTO userDTO) {
 
         UserResponseDTO updatedUser =
                 userService.updateUser(id, userDTO);

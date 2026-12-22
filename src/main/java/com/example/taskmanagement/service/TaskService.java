@@ -4,17 +4,31 @@ package com.example.taskmanagement.service;
 import com.example.taskmanagement.dto.TaskRequestDTO;
 import com.example.taskmanagement.dto.TaskResponseDTO;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
+import com.example.taskmanagement.exception.IdempotencyConflictException;
 import com.example.taskmanagement.mapper.TaskMapper;
 import com.example.taskmanagement.model.Task;
 import com.example.taskmanagement.model.TaskStatus;
 import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
+import com.example.taskmanagement.repository.TaskIdempotencyRepository;
+import com.example.taskmanagement.model.TaskIdempotency;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import com.example.taskmanagement.dto.TaskPageResponseDTO;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.example.taskmanagement.repository.EmailJobRepository;
+import com.example.taskmanagement.model.EmailJob;
 
 @Service
 public class TaskService {
@@ -23,23 +37,39 @@ public class TaskService {
     private final UserRepository userRepository;
     private final TaskMapper taskMapper;
     private final TaskStatusPolicy taskStatusPolicy;
+    private final TaskIdempotencyRepository idempotencyRepository;
+    private final EmailJobRepository emailJobRepository;
 
+    @Autowired
     public TaskService(
             TaskRepository taskRepository,
             UserRepository userRepository,
             TaskMapper taskMapper,
-            TaskStatusPolicy taskStatusPolicy) {
+            TaskStatusPolicy taskStatusPolicy,
+            TaskIdempotencyRepository idempotencyRepository,
+            EmailJobRepository emailJobRepository) {
 
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.taskMapper = taskMapper;
         this.taskStatusPolicy = taskStatusPolicy;
+        this.idempotencyRepository = idempotencyRepository;
+        this.emailJobRepository = emailJobRepository;
     }
 
     // CREATE TASK
+    // Task is assigned to the authenticated user.
 
     @Transactional
-    public TaskResponseDTO createTask(TaskRequestDTO taskDTO) {
+    public TaskResponseDTO createTask(
+            TaskRequestDTO taskDTO,
+            Long authenticatedUserId) {
+
+        return createTask(taskDTO, authenticatedUserId, null);
+    }
+
+    @Transactional
+    public synchronized TaskResponseDTO createTask(TaskRequestDTO taskDTO, Long authenticatedUserId, String idempotencyKey) {
 
         if (taskDTO.getStatus() == null) {
             throw new IllegalArgumentException(
@@ -47,12 +77,23 @@ public class TaskService {
             );
         }
 
-        User user = userRepository.findById(taskDTO.getUserId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with ID: " + taskDTO.getUserId()
-                        )
-                );
+        User requestedUser = userRepository.findById(taskDTO.getUserId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with ID: " + taskDTO.getUserId()));
+        if (!requestedUser.getId().equals(authenticatedUserId)) {
+            throw new AccessDeniedException("You cannot reassign another user's task");
+        }
+
+        String requestHash = hashRequest(taskDTO, authenticatedUserId);
+        if (idempotencyKey != null && idempotencyRepository != null) {
+            idempotencyRepository.deleteByExpiresAtBefore(LocalDateTime.now());
+            var previous = idempotencyRepository.findByKey(idempotencyKey);
+            if (previous.isPresent()) {
+                if (!previous.get().getRequestHash().equals(requestHash)) throw new IdempotencyConflictException();
+                return taskMapper.toResponseDTO(previous.get().getTask());
+            }
+        }
+        User user = requestedUser;
 
         Task task = new Task();
 
@@ -63,8 +104,34 @@ public class TaskService {
         task.setDueDate(taskDTO.getDueDate());
 
         Task savedTask = taskRepository.save(task);
+        if (emailJobRepository != null) emailJobRepository.save(new EmailJob(savedTask, user.getEmail(), LocalDateTime.now()));
+
+        if (idempotencyKey != null && idempotencyRepository != null) {
+            idempotencyRepository.save(new TaskIdempotency(idempotencyKey, requestHash, savedTask, LocalDateTime.now().plusHours(24)));
+        }
 
         return taskMapper.toResponseDTO(savedTask);
+    }
+
+    private String hashRequest(TaskRequestDTO dto, Long authenticatedUserId) {
+        String value = String.join("\n", String.valueOf(dto.getTitle()), String.valueOf(dto.getDescription()),
+                String.valueOf(dto.getStatus()), String.valueOf(dto.getUserId()), String.valueOf(dto.getDueDate()), String.valueOf(authenticatedUserId));
+        try {
+            return HexFormat.of().formatHex(digest(value));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    protected byte[] digest(String value) throws NoSuchAlgorithmException {
+        return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Transactional(readOnly = true)
+    public TaskResponseDTO resolveIdempotentResult(String key, TaskRequestDTO body, Long ownerId) {
+        TaskIdempotency previous = idempotencyRepository.findByKey(key).orElseThrow(() -> new IllegalStateException("Idempotency conflict could not be resolved"));
+        if (!previous.getRequestHash().equals(hashRequest(body, ownerId))) throw new IdempotencyConflictException();
+        return taskMapper.toResponseDTO(previous.getTask());
     }
 
     // GET ALL TASKS
@@ -78,10 +145,71 @@ public class TaskService {
                 .toList();
     }
 
-    // GET TASK BY ID
 
     @Transactional(readOnly = true)
-    public TaskResponseDTO getTaskById(Long id) {
+    public TaskPageResponseDTO getTaskPage(
+            Integer requestedLimit,
+            String after,
+            TaskStatus status,
+            Long authenticatedUserId) {
+
+        int limit = requestedLimit == null
+                ? 20
+                : Math.max(1, Math.min(requestedLimit, 100));
+
+        Long afterId = null;
+
+        if (after != null && !after.isBlank()) {
+            try {
+                afterId = Long.valueOf(after);
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException(
+                        "Cursor must be a task ID"
+                );
+            }
+
+            if (afterId <= 0) {
+                throw new IllegalArgumentException(
+                        "Cursor must be a positive task ID"
+                );
+            }
+        }
+
+        String statusValue =
+                status == null ? null : status.name();
+
+        List<Task> found = taskRepository.findCursorPage(
+                authenticatedUserId,
+                statusValue,
+                afterId,
+                PageRequest.of(0, limit + 1)
+        );
+
+        boolean hasMore = found.size() > limit;
+
+        List<Task> page = hasMore
+                ? found.subList(0, limit)
+                : found;
+
+        List<TaskResponseDTO> items = page.stream()
+                .map(taskMapper::toResponseDTO)
+                .toList();
+
+        String next = hasMore
+                ? String.valueOf(page.get(page.size() - 1).getId())
+                : null;
+
+        return new TaskPageResponseDTO(items, next);
+    }
+
+
+    // GET TASK BY ID
+// Only the owner can view their task.
+
+    @Transactional(readOnly = true)
+    public TaskResponseDTO getTaskById(
+            Long id,
+            Long authenticatedUserId) {
 
         Task task = taskRepository.findById(id)
                 .orElseThrow(() ->
@@ -90,13 +218,19 @@ public class TaskService {
                         )
                 );
 
+        verifyTaskOwnership(task, authenticatedUserId);
+
         return taskMapper.toResponseDTO(task);
     }
 
     // UPDATE TASK
+    // Only the owner can update their task.
 
     @Transactional
-    public TaskResponseDTO updateTask(Long id, TaskRequestDTO taskDTO) {
+    public TaskResponseDTO updateTask(
+            Long id,
+            TaskRequestDTO taskDTO,
+            Long authenticatedUserId) {
 
         Task existingTask = taskRepository.findById(id)
                 .orElseThrow(() ->
@@ -105,29 +239,32 @@ public class TaskService {
                         )
                 );
 
+        verifyTaskOwnership(existingTask, authenticatedUserId);
+
         if (taskDTO.getStatus() == null) {
             throw new IllegalArgumentException(
                     "Task Status cannot be null"
             );
         }
 
-        User user = userRepository.findById(taskDTO.getUserId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with ID: " + taskDTO.getUserId()
-                        )
-                );
-
         taskStatusPolicy.validateTransition(
                 existingTask.getStatus(),
                 taskDTO.getStatus()
         );
 
+        User requestedUser = userRepository.findById(taskDTO.getUserId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with ID: " + taskDTO.getUserId()));
+        if (!requestedUser.getId().equals(authenticatedUserId)) {
+            throw new AccessDeniedException("You cannot reassign another user's task");
+        }
+
         existingTask.setTitle(taskDTO.getTitle());
         existingTask.setDescription(taskDTO.getDescription());
         existingTask.setStatus(taskDTO.getStatus());
-        existingTask.setUser(user);
         existingTask.setDueDate(taskDTO.getDueDate());
+
+        // Ownership cannot be changed through the request body.
 
         Task savedTask = taskRepository.save(existingTask);
 
@@ -135,17 +272,39 @@ public class TaskService {
     }
 
     // DELETE TASK
+    // Only the owner can delete their task.
 
     @Transactional
-    public void deleteTask(Long id) {
+    public void deleteTask(Long id, Long authenticatedUserId) {
 
-        if (!taskRepository.existsById(id)) {
-            throw new ResourceNotFoundException(
-                    "Task not found with ID: " + id
+        Task existingTask = taskRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Task not found with ID: " + id
+                        )
+                );
+
+        verifyTaskOwnership(existingTask, authenticatedUserId);
+
+        if (emailJobRepository != null) emailJobRepository.deleteByTask_Id(id);
+        if (idempotencyRepository != null) idempotencyRepository.deleteByTask_Id(id);
+
+        taskRepository.delete(existingTask);
+    }
+
+    // CHECK TASK OWNERSHIP
+
+    private void verifyTaskOwnership(
+            Task task,
+            Long authenticatedUserId) {
+
+        if (task.getUser() == null
+                || !task.getUser().getId().equals(authenticatedUserId)) {
+
+            throw new AccessDeniedException(
+                    "You cannot access or modify another user's task"
             );
         }
-
-        taskRepository.deleteById(id);
     }
 
     // GET TASKS BY USER

@@ -2,7 +2,9 @@
 package com.example.taskmanagement.repository;
 
 import com.example.taskmanagement.model.User;
+
 import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -22,6 +24,7 @@ class UserRepositoryTest {
         User user = new User();
         user.setName("Sais");
         user.setEmail("sais@example.com");
+        user.setPassword("test-password-hash");
 
         userRepository.saveAndFlush(user);
 
@@ -41,31 +44,26 @@ class UserRepositoryTest {
         assertFalse(result);
     }
 
-
+    // 3. Verify updatedAt timestamp
     @Test
     void shouldUpdateUpdatedAt_whenUserIsModified() {
 
-        // Create and save a user
         User user = new User();
         user.setName("Sais");
         user.setEmail("sais@example.com");
+        user.setPassword("test-password-hash");
 
         User savedUser = userRepository.saveAndFlush(user);
 
-        // Set an old timestamp deliberately
         LocalDateTime oldTimestamp =
                 LocalDateTime.of(2000, 1, 1, 0, 0);
 
         savedUser.setUpdatedAt(oldTimestamp);
-
-        // Modify the user
         savedUser.setName("Updated Sais");
 
-        // Save the modified user
         User updatedUser =
                 userRepository.saveAndFlush(savedUser);
 
-        // Verify the changes
         assertEquals("Updated Sais", updatedUser.getName());
 
         assertNotNull(updatedUser.getUpdatedAt());
@@ -75,5 +73,4 @@ class UserRepositoryTest {
                 "Updated timestamp should be refreshed by @PreUpdate"
         );
     }
-
 }

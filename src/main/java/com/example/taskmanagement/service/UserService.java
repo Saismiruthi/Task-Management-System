@@ -2,6 +2,7 @@
 package com.example.taskmanagement.service;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
+import com.example.taskmanagement.dto.UserUpdateRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
@@ -11,6 +12,7 @@ import com.example.taskmanagement.model.User;
 import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,19 +24,21 @@ public class UserService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
             TaskRepository taskRepository,
-            UserMapper userMapper) {
+            UserMapper userMapper,
+            PasswordEncoder passwordEncoder) {
 
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
         this.userMapper = userMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    // ---------------- CREATE USER ----------------
-
+    // CREATE USER
     @Transactional
     public UserResponseDTO createUser(UserRequestDTO userDTO) {
 
@@ -46,13 +50,17 @@ public class UserService {
         user.setName(userDTO.getName());
         user.setEmail(userDTO.getEmail());
 
+        // Hash password before saving
+        user.setPassword(
+                passwordEncoder.encode(userDTO.getPassword())
+        );
+
         User savedUser = userRepository.save(user);
 
         return userMapper.toResponseDTO(savedUser);
     }
 
-    // ---------------- GET ALL USERS ----------------
-
+    // GET ALL USERS
     @Transactional(readOnly = true)
     public List<UserResponseDTO> getAllUsers() {
 
@@ -62,8 +70,7 @@ public class UserService {
                 .toList();
     }
 
-    // ---------------- GET USER BY ID ----------------
-
+    // GET USER BY ID
     @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
 
@@ -77,10 +84,11 @@ public class UserService {
         return userMapper.toResponseDTO(user);
     }
 
-    // ---------------- UPDATE USER ----------------
-
+    // UPDATE USER
     @Transactional
-    public UserResponseDTO updateUser(Long id, UserRequestDTO userDTO) {
+    public UserResponseDTO updateUser(
+            Long id,
+            UserUpdateRequestDTO userDTO) {
 
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() ->
@@ -103,8 +111,7 @@ public class UserService {
         return userMapper.toResponseDTO(savedUser);
     }
 
-    // ---------------- DELETE USER ----------------
-
+    // DELETE USER
     @Transactional
     public void deleteUser(Long id) {
 

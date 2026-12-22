@@ -12,6 +12,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import java.time.Instant;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -26,11 +32,14 @@ class TaskManagementIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired private JwtEncoder jwtEncoder;
+
     private String userJson(String name, String email) {
         return """
                 {
                     "name": "%s",
-                    "email": "%s"
+                    "email": "%s",
+                    "password": "Sais@12345"
                 }
                 """.formatted(name, email);
     }
@@ -58,11 +67,30 @@ class TaskManagementIntegrationTest {
         return id.longValue();
     }
 
+    private String tokenFor(String email) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"Sais@12345\"}".formatted(email)))
+                .andExpect(status().isOk()).andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+    }
+
+    @Test
+    void rejectsInvalidAndExpiredTokensWithJson401() throws Exception {
+        mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer malformed.token"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("Unauthorized"));
+        Instant now=Instant.now();
+        String expired=jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(),
+                JwtClaimsSet.builder().issuer("task-management-api").subject("1").issuedAt(now.minusSeconds(1200))
+                        .expiresAt(now.minusSeconds(600)).build())).getTokenValue();
+        mockMvc.perform(get("/api/tasks").header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("Unauthorized"));
+    }
+
     // 1. Complete user and task lifecycle
     @Test
     void shouldCompleteUserAndTaskLifecycle() throws Exception {
 
-        // Create user
         MvcResult userResult = mockMvc.perform(
                         post("/api/users")
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -78,21 +106,20 @@ class TaskManagementIntegrationTest {
                 .andReturn();
 
         long userId = extractId(userResult);
+        String token = tokenFor("integration@example.com");
+        String idempotencyKey = java.util.UUID.randomUUID().toString();
+        String createBody = taskJson("Integration Task", "TODO", userId);
 
-        // Retrieve created user
         mockMvc.perform(get("/api/users/" + userId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId));
 
-        // Create task for that user
         MvcResult taskResult = mockMvc.perform(
                         post("/api/tasks")
+                                .header("Authorization", "Bearer " + token)
+                                .header("Idempotency-Key", idempotencyKey)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(taskJson(
-                                        "Integration Task",
-                                        "TODO",
-                                        userId
-                                )))
+                                .content(createBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title")
                         .value("Integration Task"))
@@ -101,25 +128,39 @@ class TaskManagementIntegrationTest {
 
         long taskId = extractId(taskResult);
 
-        // Retrieve task
-        mockMvc.perform(get("/api/tasks/" + taskId))
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", idempotencyKey).contentType(MediaType.APPLICATION_JSON).content(createBody))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(taskId));
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", idempotencyKey).contentType(MediaType.APPLICATION_JSON)
+                        .content(taskJson("Different body", "TODO", userId)))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(get("/api/tasks?limit=1&status=TODO").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+
+        mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content(userJson("Other User", "other@example.com")))
+                .andExpect(status().isCreated());
+        String otherToken = tokenFor("other@example.com");
+        mockMvc.perform(put("/api/tasks/" + taskId).header("Authorization", "Bearer " + otherToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(taskJson("Should be denied", "IN_PROGRESS", userId)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/tasks/" + taskId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title")
                         .value("Integration Task"));
 
-        // Find tasks belonging to user
-        mockMvc.perform(get("/api/tasks/user/" + userId))
+        mockMvc.perform(get("/api/tasks/user/" + userId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(taskId));
 
-        // Find tasks by status
-        mockMvc.perform(get("/api/tasks/status/TODO"))
+        mockMvc.perform(get("/api/tasks/status/TODO").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        // Update task status
-        mockMvc.perform(put("/api/tasks/" + taskId)
+        mockMvc.perform(put("/api/tasks/" + taskId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson(
                                 "Updated Integration Task",
@@ -132,19 +173,15 @@ class TaskManagementIntegrationTest {
                 .andExpect(jsonPath("$.title")
                         .value("Updated Integration Task"));
 
-        // Delete task
-        mockMvc.perform(delete("/api/tasks/" + taskId))
+        mockMvc.perform(delete("/api/tasks/" + taskId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        // Confirm task was deleted
-        mockMvc.perform(get("/api/tasks/" + taskId))
+        mockMvc.perform(get("/api/tasks/" + taskId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
 
-        // Delete user after deleting its task
         mockMvc.perform(delete("/api/users/" + userId))
                 .andExpect(status().isNoContent());
 
-        // Confirm user was deleted
         mockMvc.perform(get("/api/users/" + userId))
                 .andExpect(status().isNotFound());
     }
@@ -190,8 +227,11 @@ class TaskManagementIntegrationTest {
                 .andReturn();
 
         long userId = extractId(userResult);
+        String token = tokenFor("owner@example.com");
 
         mockMvc.perform(post("/api/tasks")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson(
                                 "Assigned Task",
@@ -214,11 +254,20 @@ class TaskManagementIntegrationTest {
     void shouldReturnNotFound_whenRequestedRecordsDoNotExist()
             throws Exception {
 
+        mockMvc.perform(get("/api/tasks"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Unauthorized"));
+
         mockMvc.perform(get("/api/users/999999999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not found"));
 
-        mockMvc.perform(get("/api/tasks/999999999"))
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userJson("Lookup User", "lookup@example.com")))
+                .andExpect(status().isCreated()).andReturn();
+        String token = tokenFor("lookup@example.com");
+        mockMvc.perform(get("/api/tasks/999999999").header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not found"));
     }

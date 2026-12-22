@@ -13,8 +13,8 @@ import java.time.LocalDateTime;
         name = "tasks",
         indexes = {
                 @Index(
-                        name = "idx_tasks_status",
-                        columnList = "status"
+                        name = "idx_tasks_status_id",
+                        columnList = "status, id"
                 ),
                 @Index(
                         name = "idx_tasks_user_status",

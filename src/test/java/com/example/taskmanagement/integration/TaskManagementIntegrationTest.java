@@ -134,7 +134,7 @@ class TaskManagementIntegrationTest {
         mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + token)
                         .header("Idempotency-Key", idempotencyKey).contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson("Different body", "TODO", userId)))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isConflict());
         mockMvc.perform(get("/api/tasks?limit=1&status=TODO").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
 

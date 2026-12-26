@@ -25,10 +25,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Conflict", "message", "A database constraint was violated"));
     }
 
+
     @ExceptionHandler(IdempotencyConflictException.class)
-    public ResponseEntity<Map<String,String>> handleIdempotencyConflict(IdempotencyConflictException exception) {
-        return ResponseEntity.status(422).body(Map.of("error", "Unprocessable Entity", "message", exception.getMessage()));
+    public ResponseEntity<Map<String,String>> handleIdempotencyConflict(
+            IdempotencyConflictException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", "Conflict",
+                        "message", exception.getMessage()
+                ));
     }
+
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String,String>> handleNotFound(ResourceNotFoundException exception)

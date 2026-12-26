@@ -4,279 +4,175 @@
 
 The Task Management API is a RESTful backend application developed using Java 17 and Spring Boot.
 
-It provides endpoints to manage users and their tasks, with MySQL persistence through Spring Data JPA and Hibernate.
+It provides user and task management, JWT authentication, cursor pagination, idempotent task creation and background email job processing.
 
 ### Base URLs
 
-**Production**
+| Environment | URL |
+|---|---|
+| Production | `https://task-management-system-rt4l.onrender.com` |
+| Local through Nginx | `http://localhost:8080` |
+| Local Spring Boot | `http://localhost:8081` |
 
-```text
-https://task-management-system-rt4l.onrender.com
+Content type: `application/json`
+
+## 2. Authentication
+
+### 2.1 Login
+
+**POST** `/api/auth/login`
+
+Authenticates a user using their email and password.
+
+Request:
+
+```json
+{
+  "email": "user@example.com",
+  "password": "your-password"
+}
 ```
 
-**Local**
+Successful response: `200 OK`
 
-```text
-http://localhost:8080
+```json
+{
+  "token": "<JWT_TOKEN>"
+}
 ```
 
-**Content-Type:** `application/json`
+Invalid credentials return `401 Unauthorized`.
 
-## 2. Data Models
+### 2.2 JWT Details
 
-### 2.1 User
+- Algorithm: RS256.
+- Issuer: Configured using `security.jwt.issuer`.
+- Subject: Authenticated user's ID.
+- Expiration: 15 minutes.
+- Signing: RSA private key.
+- Verification: RSA public key.
 
-| Field | Type | Description |
-|---|---|---|
-| `id` | Long | Unique user identifier |
-| `name` | String | User name |
-| `email` | String | User email address |
-| `createdAt` | LocalDateTime | Creation timestamp |
-| `updatedAt` | LocalDateTime | Last update timestamp |
+Protected requests must include:
 
-### 2.2 Task
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | Long | Unique task identifier |
-| `title` | String | Task title |
-| `description` | String | Task description |
-| `status` | TaskStatus | Current task status |
-| `userId` | Long | Assigned user's identifier |
-| `dueDate` | LocalDate | Task due date |
-| `createdAt` | LocalDateTime | Creation timestamp |
-| `updatedAt` | LocalDateTime | Last update timestamp |
-
-### 2.3 TaskStatus
-
-The supported values are:
-
-```text
-TODO
-IN_PROGRESS
-COMPLETED
+```http
+Authorization: Bearer <JWT_TOKEN>
 ```
 
-Use the exact enum spelling in JSON request bodies and status URLs.
+The application validates the token signature, issuer and expiration.
 
 ## 3. User APIs
 
-### 3.1 Create User
+The following endpoints are provided by the user controller.
 
-**POST** `/api/users`
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/users` | Create a user |
+| GET | `/api/users` | Retrieve users |
+| GET | `/api/users/{id}` | Retrieve a user |
+| PUT | `/api/users/{id}` | Update a user |
+| DELETE | `/api/users/{id}` | Delete a user |
 
-Creates a new user.
+User creation and update requests use the application's user DTO validation rules.
 
-Request body:
+Email addresses must be unique.
 
-```json
-{
-  "name": "Anand",
-  "email": "anand@example.com"
-}
-```
-
-Successful response: `201 Created`
-
-```json
-{
-  "id": 1,
-  "name": "Anand",
-  "email": "anand@example.com",
-  "createdAt": "2026-12-12T10:00:00",
-  "updatedAt": "2026-12-12T10:00:00"
-}
-```
-
-Validation:
-- Name is required.
-- Name must contain 2–50 characters.
-- Email is required.
-- Email must have a valid format.
-- Email must be unique.
-
-### 3.2 Get All Users
-
-**GET** `/api/users`
-
-Returns all users.
-
-Successful response: `200 OK`
-
-```json
-[
-  {
-    "id": 1,
-    "name": "Anand",
-    "email": "anand@example.com",
-    "createdAt": "2026-12-12T10:00:00",
-    "updatedAt": "2026-12-12T10:00:00"
-  }
-]
-```
-
-If no users exist, the response is an empty array:
-
-```json
-[]
-```
-
-### 3.3 Get User by ID
-
-**GET** `/api/users/{id}`
-
-Example:
-
-```text
-GET /api/users/1
-```
-
-Successful response: `200 OK`
-
-```json
-{
-  "id": 1,
-  "name": "Anand",
-  "email": "anand@example.com",
-  "createdAt": "2026-12-12T10:00:00",
-  "updatedAt": "2026-12-12T10:00:00"
-}
-```
-
-Returns `404 Not Found` if the user does not exist.
-
-### 3.4 Update User
-
-**PUT** `/api/users/{id}`
-
-Updates an existing user.
-
-Request body:
-
-```json
-{
-  "name": "Anand Kumar",
-  "email": "anand.kumar@example.com"
-}
-```
-
-Successful response: `200 OK`
-
-```json
-{
-  "id": 1,
-  "name": "Anand Kumar",
-  "email": "anand.kumar@example.com",
-  "createdAt": "2026-12-12T10:00:00",
-  "updatedAt": "2026-12-12T11:00:00"
-}
-```
-
-The ID is supplied in the URL, not in the request body.
-
-The same validation rules as Create User apply.
-
-### 3.5 Delete User
-
-**DELETE** `/api/users/{id}`
-
-Example:
-
-```text
-DELETE /api/users/1
-```
-
-Successful response: `204 No Content`
-
-Possible errors:
-
-- `404 Not Found` – User does not exist.
-- `409 Conflict` – User still has assigned tasks.
+A user cannot be deleted while tasks are assigned to that user.
 
 ## 4. Task APIs
+
+All task endpoints require JWT authentication.
 
 ### 4.1 Create Task
 
 **POST** `/api/tasks`
 
-Creates a task assigned to an existing user.
+Creates a task for the authenticated user.
 
-Request body:
+Request:
 
 ```json
 {
   "title": "Prepare API documentation",
   "description": "Write API documentation",
   "status": "TODO",
-  "userId": 1,
-  "dueDate": "2026-12-20"
+  "userId": 4,
+  "dueDate": "2026-12-30"
 }
 ```
 
-Successful response: `201 Created`
+Optional header:
 
-```json
-{
-  "id": 1,
-  "title": "Prepare API documentation",
-  "description": "Write API documentation",
-  "status": "TODO",
-  "userId": 1,
-  "dueDate": "2026-12-20",
-  "createdAt": "2026-12-12T10:00:00",
-  "updatedAt": "2026-12-12T10:00:00"
-}
+```http
+Idempotency-Key: b0dd8e3d-54c7-4de2-84ea-81f6dabf2b00
 ```
 
-Validation:
-- Title is required.
-- Title cannot exceed 100 characters.
-- Status is required.
-- User ID is required.
-- User ID must refer to an existing user.
-- Description is optional.
-- Due date is optional.
+Successful response: `201 Created`.
 
-### 4.2 Get All Tasks
+The authenticated user must own the assigned user ID.
+
+The optional idempotency key must be a valid UUID.
+
+Repeated requests using the same key and same request data return the original task result instead of creating another task.
+
+Reusing the same key with different request data results in an idempotency conflict.
+
+### 4.2 Get Tasks
 
 **GET** `/api/tasks`
 
-Returns all tasks.
+Returns a cursor-paginated list of tasks belonging to the authenticated user.
 
-Successful response: `200 OK`
+Query parameters:
 
-```json
-[
-  {
-    "id": 1,
-    "title": "Prepare API documentation",
-    "description": "Write API documentation",
-    "status": "TODO",
-    "userId": 1,
-    "dueDate": "2026-12-20",
-    "createdAt": "2026-12-12T10:00:00",
-    "updatedAt": "2026-12-12T10:00:00"
-  }
-]
+| Parameter | Description |
+|---|---|
+| `limit` | Maximum number of tasks returned |
+| `after` | Cursor containing the previous page's last task ID |
+| `status` | Optional task status filter |
+
+Example:
+
+```http
+GET /api/tasks?limit=2
 ```
 
-If no tasks exist, the response is an empty array.
+Example response:
+
+```json
+{
+  "items": [
+    {
+      "id": 9,
+      "title": "Prepare documentation",
+      "status": "TODO"
+    },
+    {
+      "id": 8,
+      "title": "Review API",
+      "status": "IN_PROGRESS"
+    }
+  ],
+  "nextCursor": "8"
+}
+```
+
+The exact task response fields are determined by `TaskResponseDTO`.
+
+To retrieve the next page:
+
+```http
+GET /api/tasks?limit=2&after=8
+```
+
+If there are no more records, `nextCursor` is `null`.
+
+The service limits page size to a maximum of 100.
 
 ### 4.3 Get Task by ID
 
 **GET** `/api/tasks/{id}`
 
-Example:
-
-```text
-GET /api/tasks/1
-```
-
-Successful response: `200 OK`
-
-Returns the task details.
-
-Returns `404 Not Found` if the task does not exist.
+Returns the requested task if it belongs to the authenticated user.
 
 ### 4.4 Update Task
 
@@ -284,210 +180,319 @@ Returns `404 Not Found` if the task does not exist.
 
 Updates an existing task.
 
-Request body:
+Request:
 
 ```json
 {
   "title": "Complete API documentation",
-  "description": "Review and finish the API documentation",
+  "description": "Review and finish documentation",
   "status": "IN_PROGRESS",
-  "userId": 1,
-  "dueDate": "2026-12-22"
+  "userId": 4,
+  "dueDate": "2026-12-30"
 }
 ```
 
-Successful response: `200 OK`
+The task owner is checked before updating.
 
-Returns the updated task details.
-
-The task ID is supplied in the URL. The user ID must refer to an existing user.
-
-The task status policy validates permitted status transitions.
+Task status transitions are validated using the task status policy.
 
 ### 4.5 Delete Task
 
 **DELETE** `/api/tasks/{id}`
 
-Example:
+Deletes a task belonging to the authenticated user.
 
-```text
-DELETE /api/tasks/1
-```
+Successful response: `204 No Content`.
 
-Successful response: `204 No Content`
-
-Returns `404 Not Found` if the task does not exist.
-
-### 4.6 Get Tasks by User ID
+### 4.6 Get Tasks by User
 
 **GET** `/api/tasks/user/{userId}`
 
-Example:
+Returns tasks belonging to the authenticated user.
 
-```text
-GET /api/tasks/user/1
-```
-
-Returns tasks assigned to the specified user.
-
-Successful response: `200 OK`
-
-```json
-[
-  {
-    "id": 1,
-    "title": "Complete API documentation",
-    "description": "Review the documentation",
-    "status": "IN_PROGRESS",
-    "userId": 1,
-    "dueDate": "2026-12-22",
-    "createdAt": "2026-12-12T10:00:00",
-    "updatedAt": "2026-12-12T11:00:00"
-  }
-]
-```
-
-If the user exists but has no tasks, the response is an empty array.
-
-Returns `404 Not Found` if the user does not exist.
+A user cannot retrieve another user's tasks.
 
 ### 4.7 Get Tasks by Status
 
 **GET** `/api/tasks/status/{status}`
 
-Example:
+Supported values:
 
 ```text
-GET /api/tasks/status/IN_PROGRESS
+TODO
+IN_PROGRESS
+COMPLETED
 ```
 
-Returns tasks matching the specified status.
+Returns tasks belonging to the authenticated user that match the specified status.
+
+### 4.8 Native Search
+
+**GET** `/api/tasks/search/native`
+
+Query parameters:
+
+| Parameter | Description |
+|---|---|
+| `status` | Optional task status |
+| `userId` | Optional user ID; must match the authenticated user |
+
+Example:
+
+```http
+GET /api/tasks/search/native?status=TODO
+```
+
+## 5. Idempotency
+
+Idempotency prevents duplicate task creation when clients retry the same POST request.
+
+Header:
+
+```http
+Idempotency-Key: <UUID>
+```
+
+Behavior:
+
+1. Client sends a task creation request with an idempotency key.
+2. Application calculates a request hash.
+3. Application checks whether the key already exists.
+4. If the key and request match, the previous task response is returned.
+5. If the key is reused with different data, an idempotency conflict is returned.
+6. New keys create new tasks and store their idempotency records.
+
+Idempotency records have a 24-hour expiration.
+
+## 6. Mock Email Provider
+
+### Send Mock Email
+
+**POST** `/mock/email`
+
+Request header:
+
+```http
+Idempotency-Key: email-review-001
+```
+
+Request body:
+
+```json
+{
+  "to": "review@example.com",
+  "subject": "System Design Review"
+}
+```
 
 Successful response: `200 OK`
 
 ```json
+{
+  "status": "sent"
+}
+```
+
+The mock provider simulates email delivery and prevents duplicate sends using the idempotency key.
+
+It does not deliver actual emails.
+
+### Failure and Delay Configuration
+
+| Property | Purpose |
+|---|---|
+| `mock.failure-rate` | Controls simulated email failure probability |
+| `mock.delay-ms` | Adds simulated processing delay |
+
+Example:
+
+```properties
+mock.failure-rate=0.0
+mock.delay-ms=0
+```
+
+A failure rate of `1.0` simulates failure on every send attempt.
+
+## 7. Email Jobs and Outbox
+
+When a task is created, the task and its corresponding email job are saved inside the same database transaction.
+
+The email job stores information including:
+
+- Job ID
+- Associated task
+- Recipient
+- Status
+- Attempt count
+- Next attempt time
+
+### Job Status Values
+
+| Status | Description |
+|---|---|
+| `PENDING` | Waiting to be processed |
+| `DONE` | Successfully processed |
+| `DEAD` | Maximum retry attempts reached |
+
+### Background Worker
+
+The scheduled `EmailJobWorker` executes every second.
+
+It fetches due jobs and sends them using the mock email provider.
+
+Successful jobs are marked `DONE`.
+
+Failed jobs have their attempt count incremented and their next execution time updated.
+
+### Retry Strategy
+
+The worker uses exponential backoff.
+
+| Failed attempt | Retry delay |
+|---|---:|
+| 1 | 2 seconds |
+| 2 | 4 seconds |
+| 3 | 8 seconds |
+| 4 | 16 seconds |
+| 5 | Marked DEAD |
+
+After five failed attempts, the job is moved to `DEAD`.
+
+## 8. Admin Job APIs
+
+### 8.1 List Jobs
+
+**GET** `/api/admin/jobs`
+
+Returns jobs with the requested status.
+
+The default status is `PENDING`.
+
+Example:
+
+```http
+GET /api/admin/jobs?status=DONE
+```
+
+Supported statuses:
+
+```text
+PENDING
+DONE
+DEAD
+```
+
+Example response:
+
+```json
 [
   {
-    "id": 1,
-    "title": "Complete API documentation",
-    "description": "Review the documentation",
-    "status": "IN_PROGRESS",
-    "userId": 1,
-    "dueDate": "2026-12-22",
-    "createdAt": "2026-12-12T10:00:00",
-    "updatedAt": "2026-12-12T11:00:00"
+    "id": 8,
+    "taskId": 10,
+    "recipient": "user@example.com",
+    "status": "DONE",
+    "attempts": 0,
+    "nextAttemptAt": "2026-12-22T23:05:17"
   }
 ]
 ```
 
-Supported status values:
+### 8.2 Manually Retry a Job
 
-- `TODO`
-- `IN_PROGRESS`
-- `COMPLETED`
+**POST** `/api/admin/jobs/{id}/retry`
 
-## 5. HTTP Status Codes
+Example:
+
+```http
+POST /api/admin/jobs/8/retry
+```
+
+Successful response: `202 Accepted`.
+
+The controller resets the job:
+
+- Status becomes `PENDING`.
+- Attempts become `0`.
+- Next attempt time becomes the current time.
+
+The background worker can then process the job again.
+
+A nonexistent job returns `404 Not Found`.
+
+Note: The controller's access restrictions should be configured appropriately before exposing admin endpoints publicly.
+
+## 9. Nginx Configuration
+
+Nginx acts as the reverse proxy in front of Spring Boot.
+
+| Component | Port |
+|---|---:|
+| Nginx | 8080 |
+| Spring Boot | 8081 |
+
+Nginx forwards API requests to the Spring Boot application.
+
+The API configuration includes request rate limiting.
+
+The configured rate is:
+
+```nginx
+rate=5r/s
+```
+
+Excess requests receive:
+
+```http
+429 Too Many Requests
+```
+
+## 10. HTTP Status Codes
 
 | Status | Meaning |
 |---|---|
 | `200 OK` | Request completed successfully |
-| `201 Created` | Resource created successfully |
-| `204 No Content` | Resource deleted successfully |
-| `400 Bad Request` | Request validation failed |
-| `404 Not Found` | Requested resource does not exist |
-| `409 Conflict` | Request conflicts with existing data or business rules |
+| `201 Created` | Resource created |
+| `202 Accepted` | Retry request accepted |
+| `204 No Content` | Resource deleted |
+| `400 Bad Request` | Invalid request or validation failure |
+| `401 Unauthorized` | Missing or invalid authentication |
+| `403 Forbidden` | Access denied |
+| `404 Not Found` | Resource does not exist |
+| `409 Conflict` | Idempotency or business-rule conflict |
+| `429 Too Many Requests` | Rate limit exceeded |
 
-## 6. Error Handling
+## 11. Error Handling
 
 The application uses centralized exception handling through `@RestControllerAdvice`.
 
-### 6.1 Resource Not Found – 404
+Common errors include:
 
-Example:
+- Invalid request fields.
+- Missing resources.
+- Duplicate user email.
+- Invalid task status transitions.
+- Access to another user's tasks.
+- Idempotency key conflicts.
+- Authentication failures.
 
-```json
-{
-  "error": "Not found",
-  "message": "Task not found with ID: 999"
-}
-```
+Exact error response bodies depend on the exception handler.
 
-### 6.2 Validation Failure – 400
+## 12. Database Design
 
-Example:
+Main entities:
 
-```json
-{
-  "name": "Name is required",
-  "email": "Enter a valid email address"
-}
-```
+- `User`
+- `Task`
+- `TaskIdempotency`
+- `EmailJob`
 
-The returned fields depend on the validation errors.
+A user can have multiple tasks. Each task belongs to one user.
 
-### 6.3 Conflict – 409
+The task and email job are persisted in MySQL.
 
-A conflict may occur when:
-- Attempting to delete a user who still has tasks.
-- Attempting to create a user with an email address that already exists.
-- A task status transition violates the application's business rules.
+Spring Data JPA and Hibernate handle persistence.
 
-The exact error message depends on the exception raised.
-
-## 7. Database and Persistence
-
-The application uses:
-
-- MySQL as the production relational database.
-- Spring Data JPA for repository operations.
-- Hibernate as the ORM implementation.
-- Entity relationships to associate tasks with users.
-
-The `User` and `Task` entities are persisted in the database. Data is not limited to in-memory collections.
-
-Integration tests use H2 as a test database.
-
-## 8. Recommended Testing Order
-
-1. Create a user using `POST /api/users`.
-2. Copy the returned user ID.
-3. Create a task using `POST /api/tasks`.
-4. Pass the user ID in the task request.
-5. Retrieve all users and tasks.
-6. Retrieve individual users and tasks by ID.
-7. Retrieve tasks by user ID.
-8. Retrieve tasks by status.
-9. Update users and tasks.
-10. Delete the task.
-11. Delete the user.
-
-Also test invalid request bodies, duplicate email addresses, unknown IDs, and business-rule conflicts.
-
-## 9. Postman Collection
-
-Import:
-
-```text
-postman/Task_Management_API.postman_collection.json
-```
-
-Configure the collection variable `baseUrl`.
-
-Production:
-
-```text
-https://task-management-system-rt4l.onrender.com
-```
-
-Local:
-
-```text
-http://localhost:8080
-```
-
-Use the IDs returned by your actual POST requests rather than relying on illustrative IDs in examples.
-
-## 10. Testing Commands
+## 13. Testing
 
 Run tests:
 
@@ -501,13 +506,39 @@ Run complete verification:
 .\mvnw.cmd clean verify
 ```
 
-JaCoCo HTML report:
+JaCoCo report:
 
 ```text
 target/site/jacoco/index.html
 ```
 
-## 11. Deployment
+The test suite uses JUnit 5, Mockito, Spring Boot Test and H2.
+
+## 14. Postman Collection
+
+Import:
+
+```text
+postman/Task_Management_API.postman_collection.json
+```
+
+Configure the `baseUrl` variable.
+
+Local:
+
+```text
+http://localhost:8080
+```
+
+Production:
+
+```text
+https://task-management-system-rt4l.onrender.com
+```
+
+Authenticate using `/api/auth/login` and use the returned JWT for protected requests.
+
+## 15. Deployment
 
 The backend is deployed on Render.
 
@@ -517,14 +548,10 @@ Production base URL:
 https://task-management-system-rt4l.onrender.com
 ```
 
-All production API endpoints use this base URL followed by their respective paths.
+## 16. Security Notes
 
-For example:
-
-```text
-https://task-management-system-rt4l.onrender.com/api/users
-```
-
-```text
-https://task-management-system-rt4l.onrender.com/api/tasks
-```
+- Never commit RSA private keys.
+- Never commit real database credentials.
+- Keep JWT tokens private.
+- Configure admin endpoint authorization before public deployment.
+- Use environment variables for sensitive configuration.

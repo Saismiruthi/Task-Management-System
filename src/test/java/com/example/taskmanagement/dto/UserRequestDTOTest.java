@@ -36,27 +36,26 @@ class UserRequestDTOTest {
     }
 
     private UserRequestDTO createValidUserRequest() {
-
         UserRequestDTO dto = new UserRequestDTO();
 
         dto.setName("Sais");
         dto.setEmail("sais@example.com");
+        dto.setPassword("Sais@12345");
 
         return dto;
     }
 
     @Test
     void shouldSetAndGetAllFields_whenValidValuesAreProvided() {
-
         UserRequestDTO dto = createValidUserRequest();
 
         assertEquals("Sais", dto.getName());
         assertEquals("sais@example.com", dto.getEmail());
+        assertEquals("Sais@12345", dto.getPassword());
     }
 
     @Test
     void shouldPassValidation_whenRequestIsValid() {
-
         UserRequestDTO dto = createValidUserRequest();
 
         Set<ConstraintViolation<UserRequestDTO>> violations =
@@ -67,7 +66,6 @@ class UserRequestDTOTest {
 
     @Test
     void shouldFailValidation_whenNameIsBlank() {
-
         UserRequestDTO dto = createValidUserRequest();
         dto.setName("");
 
@@ -84,7 +82,6 @@ class UserRequestDTOTest {
 
     @Test
     void shouldFailValidation_whenNameIsTooShort() {
-
         UserRequestDTO dto = createValidUserRequest();
         dto.setName("A");
 
@@ -95,13 +92,12 @@ class UserRequestDTOTest {
                 violation ->
                         violation.getPropertyPath().toString().equals("name")
                                 && violation.getMessage()
-                                .equals("Name must be between 2 and 50 character")
+                                .equals("Name must be between 2 and 50 characters")
         ));
     }
 
     @Test
     void shouldFailValidation_whenNameExceeds50Characters() {
-
         UserRequestDTO dto = createValidUserRequest();
         dto.setName("A".repeat(51));
 
@@ -112,13 +108,12 @@ class UserRequestDTOTest {
                 violation ->
                         violation.getPropertyPath().toString().equals("name")
                                 && violation.getMessage()
-                                .equals("Name must be between 2 and 50 character")
+                                .equals("Name must be between 2 and 50 characters")
         ));
     }
 
     @Test
     void shouldFailValidation_whenEmailIsBlank() {
-
         UserRequestDTO dto = createValidUserRequest();
         dto.setEmail("");
 
@@ -135,7 +130,6 @@ class UserRequestDTOTest {
 
     @Test
     void shouldFailValidation_whenEmailFormatIsInvalid() {
-
         UserRequestDTO dto = createValidUserRequest();
         dto.setEmail("invalid-email");
 

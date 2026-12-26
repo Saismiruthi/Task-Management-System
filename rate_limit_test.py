@@ -1,10 +1,9 @@
-
 import urllib.request
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from getpass import getpass
 
-URL = "http://localhost:8080/api/tasks/8"
+URL = "http://localhost:8080/api/tasks/13"
 
 token = getpass("Paste your fresh JWT token: ")
 
@@ -20,14 +19,19 @@ def send_request(number):
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             return number, response.status
+
     except urllib.error.HTTPError as error:
         return number, error.code
+
     except Exception as error:
         return number, str(error)
 
+
 # Send 30 requests concurrently
 with ThreadPoolExecutor(max_workers=30) as executor:
-    results = list(executor.map(send_request, range(1, 31)))
+    results = list(
+        executor.map(send_request, range(1, 31))
+    )
 
 for number, status in results:
     print(f"Request {number}: {status}")

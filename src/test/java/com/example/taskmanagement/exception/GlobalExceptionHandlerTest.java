@@ -3,6 +3,7 @@ package com.example.taskmanagement.exception;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -16,6 +17,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class GlobalExceptionHandlerTest {
+
+    @Test
+    void returnsForbiddenForAccessDenied() {
+        var response = new GlobalExceptionHandler().handleAccessDenied(new AccessDeniedException("denied"));
+        assertEquals(403, response.getStatusCode().value());
+        assertEquals("Forbidden", response.getBody().get("error"));
+    }
 
     private GlobalExceptionHandler handler;
 
@@ -122,5 +130,18 @@ class GlobalExceptionHandlerTest {
                 "A completed task cannot be moved back to another status",
                 response.getBody().get("message")
         );
+    }
+    @Test
+    void shouldReturnBadRequest_whenIllegalArgumentExceptionOccurs() {
+
+        IllegalArgumentException exception =
+                new IllegalArgumentException("Invalid argument");
+
+        ResponseEntity<Map<String, String>> response =
+                handler.handleIllegalArgument(exception);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Bad Request", response.getBody().get("error"));
+        assertEquals("Invalid argument", response.getBody().get("message"));
     }
 }

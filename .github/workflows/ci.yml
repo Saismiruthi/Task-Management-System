@@ -36,6 +36,20 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
-      # Step 4: Build application, run tests and check JaCoCo
+      # Step 4: Generate temporary RSA keys for CI tests
+      - name: Generate RSA keys for tests
+        run: |
+          mkdir -p secrets
+          openssl genpkey -algorithm RSA \
+            -pkeyopt rsa_keygen_bits:2048 \
+            -out secrets/private.pem
+          openssl pkey \
+            -in secrets/private.pem \
+            -pubout \
+            -out secrets/public.pem
+
+      # Step 5: Build application, run tests and check JaCoCo
       - name: Build and run tests
         run: ./mvnw --batch-mode --no-transfer-progress verify
+
+

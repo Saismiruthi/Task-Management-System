@@ -31,3 +31,17 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### JWT RSA Keys ###
+/secrets/
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+application.properties.local-backup
+
+# Local backup files
+main-TaskService.txt
+main-UserService.txt

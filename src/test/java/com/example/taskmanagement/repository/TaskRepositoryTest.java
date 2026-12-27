@@ -29,6 +29,7 @@ class TaskRepositoryTest {
         User user = new User();
         user.setName("Test User");
         user.setEmail(email);
+        user.setPassword("test-password-hash");
 
         return userRepository.saveAndFlush(user);
     }
@@ -47,7 +48,6 @@ class TaskRepositoryTest {
         return taskRepository.saveAndFlush(task);
     }
 
-    // 1. Find tasks belonging to a user
     @Test
     void shouldFindTasksByUserId_whenTasksBelongToUser() {
 
@@ -65,7 +65,6 @@ class TaskRepositoryTest {
         assertEquals(user.getId(), result.get(0).getUser().getId());
     }
 
-    // 2. Return empty list when user has no tasks
     @Test
     void shouldReturnEmptyList_whenUserHasNoTasks() {
 
@@ -77,7 +76,6 @@ class TaskRepositoryTest {
         assertTrue(result.isEmpty());
     }
 
-    // 3. Find tasks by status
     @Test
     void shouldFindTasksByStatus_whenStatusMatches() {
 
@@ -94,7 +92,6 @@ class TaskRepositoryTest {
         assertEquals(TaskStatus.TODO, result.get(0).getStatus());
     }
 
-    // 4. Return empty list when no task matches status
     @Test
     void shouldReturnEmptyList_whenNoTasksMatchStatus() {
 
@@ -108,7 +105,6 @@ class TaskRepositoryTest {
         assertTrue(result.isEmpty());
     }
 
-    // 5. Check whether user has assigned tasks
     @Test
     void shouldReturnTrue_whenUserHasAssignedTasks() {
 
@@ -122,7 +118,6 @@ class TaskRepositoryTest {
         assertTrue(result);
     }
 
-    // 6. Check whether user has no assigned tasks
     @Test
     void shouldReturnFalse_whenUserHasNoAssignedTasks() {
 
@@ -134,8 +129,7 @@ class TaskRepositoryTest {
         assertFalse(result);
     }
 
-
-    // ---------------- NATIVE SQL QUERY TESTS ----------------
+    // Native SQL query tests
 
     @Test
     void shouldReturnAllTasks_whenNativeSearchFiltersAreNull() {
@@ -199,5 +193,4 @@ class TaskRepositoryTest {
         assertEquals(1, result.size());
         assertEquals("Matching Task", result.get(0).getTitle());
     }
-
 }

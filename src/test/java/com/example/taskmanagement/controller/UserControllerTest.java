@@ -2,6 +2,7 @@
 package com.example.taskmanagement.controller;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
+import com.example.taskmanagement.dto.UserUpdateRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,9 +34,7 @@ class UserControllerTest {
     @MockitoBean
     private UserService userService;
 
-    // Reusable sample user response
     private UserResponseDTO createSampleUser() {
-
         return new UserResponseDTO(
                 1L,
                 "Sais",
@@ -44,9 +44,19 @@ class UserControllerTest {
         );
     }
 
-    // Reusable valid JSON request
+    // Registration JSON: includes password
     private String validUserJson() {
+        return """
+                {
+                    "name": "Sais",
+                    "email": "sais@example.com",
+                    "password": "Sais@12345"
+                }
+                """;
+    }
 
+    // Update JSON: no password
+    private String validUpdateUserJson() {
         return """
                 {
                     "name": "Sais",
@@ -58,7 +68,6 @@ class UserControllerTest {
     // 1. CREATE USER
     @Test
     void shouldCreateUser_whenValidRequestIsProvided() throws Exception {
-
         UserResponseDTO user = createSampleUser();
 
         when(userService.createUser(any(UserRequestDTO.class)))
@@ -78,11 +87,9 @@ class UserControllerTest {
     // 2. GET ALL USERS
     @Test
     void shouldReturnAllUsers_whenGetAllUsersIsCalled() throws Exception {
-
         UserResponseDTO user = createSampleUser();
 
-        when(userService.getAllUsers())
-                .thenReturn(List.of(user));
+        when(userService.getAllUsers()).thenReturn(List.of(user));
 
         mockMvc.perform(get("/api/users"))
                 .andExpect(status().isOk())
@@ -96,11 +103,9 @@ class UserControllerTest {
     // 3. GET USER BY ID
     @Test
     void shouldReturnUser_whenUserIdExists() throws Exception {
-
         UserResponseDTO user = createSampleUser();
 
-        when(userService.getUserById(1L))
-                .thenReturn(user);
+        when(userService.getUserById(1L)).thenReturn(user);
 
         mockMvc.perform(get("/api/users/1"))
                 .andExpect(status().isOk())
@@ -114,29 +119,27 @@ class UserControllerTest {
     // 4. UPDATE USER
     @Test
     void shouldUpdateUser_whenValidRequestIsProvided() throws Exception {
-
         UserResponseDTO user = createSampleUser();
 
         when(userService.updateUser(
-                eq(1L), any(UserRequestDTO.class)))
+                eq(1L), any(UserUpdateRequestDTO.class)))
                 .thenReturn(user);
 
         mockMvc.perform(put("/api/users/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validUserJson()))
+                        .content(validUpdateUserJson()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Sais"))
                 .andExpect(jsonPath("$.email").value("sais@example.com"));
 
         verify(userService).updateUser(
-                eq(1L), any(UserRequestDTO.class));
+                eq(1L), any(UserUpdateRequestDTO.class));
     }
 
     // 5. DELETE USER
     @Test
     void shouldDeleteUser_whenUserIdExists() throws Exception {
-
         mockMvc.perform(delete("/api/users/1"))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
@@ -147,11 +150,11 @@ class UserControllerTest {
     // 6. VALIDATION - BLANK NAME
     @Test
     void shouldReturnBadRequest_whenUserNameIsBlank() throws Exception {
-
         String invalidJson = """
                 {
                     "name": "",
-                    "email": "sais@example.com"
+                    "email": "sais@example.com",
+                    "password": "Sais@12345"
                 }
                 """;
 
@@ -160,18 +163,17 @@ class UserControllerTest {
                         .content(invalidJson))
                 .andExpect(status().isBadRequest());
 
-        verify(userService, never())
-                .createUser(any(UserRequestDTO.class));
+        verify(userService, never()).createUser(any(UserRequestDTO.class));
     }
 
     // 7. VALIDATION - INVALID EMAIL
     @Test
     void shouldReturnBadRequest_whenEmailIsInvalid() throws Exception {
-
         String invalidJson = """
                 {
                     "name": "Sais",
-                    "email": "invalid-email"
+                    "email": "invalid-email",
+                    "password": "Sais@12345"
                 }
                 """;
 
@@ -180,14 +182,12 @@ class UserControllerTest {
                         .content(invalidJson))
                 .andExpect(status().isBadRequest());
 
-        verify(userService, never())
-                .createUser(any(UserRequestDTO.class));
+        verify(userService, never()).createUser(any(UserRequestDTO.class));
     }
 
     // 8. RESOURCE NOT FOUND
     @Test
     void shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
-
         when(userService.getUserById(99L))
                 .thenThrow(new ResourceNotFoundException(
                         "User not found with ID: 99"
@@ -205,7 +205,6 @@ class UserControllerTest {
     // 9. DUPLICATE EMAIL
     @Test
     void shouldReturnConflict_whenEmailAlreadyExists() throws Exception {
-
         when(userService.createUser(any(UserRequestDTO.class)))
                 .thenThrow(new DuplicateEmailException(
                         "Email already exists"
@@ -225,7 +224,6 @@ class UserControllerTest {
     // 10. USER HAS ASSIGNED TASKS
     @Test
     void shouldReturnConflict_whenUserHasAssignedTasks() throws Exception {
-
         doThrow(new UserHasTasksException(
                 "Cannot delete user with ID: 1 because tasks are assigned to this user"
         )).when(userService).deleteUser(1L);

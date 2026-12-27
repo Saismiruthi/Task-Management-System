@@ -2,6 +2,7 @@
 package com.example.taskmanagement.service;
 
 import com.example.taskmanagement.dto.UserRequestDTO;
+import com.example.taskmanagement.dto.UserUpdateRequestDTO;
 import com.example.taskmanagement.dto.UserResponseDTO;
 import com.example.taskmanagement.exception.DuplicateEmailException;
 import com.example.taskmanagement.exception.ResourceNotFoundException;
@@ -19,6 +20,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +38,9 @@ class UserServiceTest {
     @Mock
     private TaskRepository taskRepository;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @Spy
     private UserMapper userMapper = new UserMapper();
 
@@ -48,7 +54,9 @@ class UserServiceTest {
     }
 
     private User createUser(Long id, String name, String email) {
-        LocalDateTime time = LocalDateTime.of(2026, 12, 1, 10, 0);
+
+        LocalDateTime time =
+                LocalDateTime.of(2026, 12, 1, 10, 0);
 
         return new User(
                 id,
@@ -60,7 +68,19 @@ class UserServiceTest {
     }
 
     private UserRequestDTO createUserRequest() {
+
         UserRequestDTO dto = new UserRequestDTO();
+
+        dto.setName("Sais");
+        dto.setEmail("sais@example.com");
+        dto.setPassword("Sais@12345");
+
+        return dto;
+    }
+
+    private UserUpdateRequestDTO createUpdateRequest() {
+
+        UserUpdateRequestDTO dto = new UserUpdateRequestDTO();
 
         dto.setName("Sais");
         dto.setEmail("sais@example.com");
@@ -78,6 +98,9 @@ class UserServiceTest {
         when(userRepository.existsByEmailIgnoreCase("sais@example.com"))
                 .thenReturn(false);
 
+        when(passwordEncoder.encode("Sais@12345"))
+                .thenReturn("hashed-password");
+
         when(userRepository.save(any(User.class)))
                 .thenAnswer(invocation -> {
                     User user = invocation.getArgument(0);
@@ -93,7 +116,10 @@ class UserServiceTest {
         assertEquals("sais@example.com", result.getEmail());
 
         verify(userRepository).existsByEmailIgnoreCase("sais@example.com");
-        verify(userRepository).save(any(User.class));
+        verify(passwordEncoder).encode("Sais@12345");
+        verify(userRepository).save(argThat(user ->
+                "hashed-password".equals(user.getPassword())
+        ));
     }
 
     @Test
@@ -112,6 +138,7 @@ class UserServiceTest {
         assertEquals("Email already exists", exception.getMessage());
 
         verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
     }
 
     // ---------------- GET ALL USERS ----------------
@@ -194,7 +221,9 @@ class UserServiceTest {
     void shouldUpdateUser_whenEmailRemainsUnchanged() {
 
         User existingUser = createUser();
-        UserRequestDTO request = createUserRequest();
+        existingUser.setPassword("existing-hash");
+
+        UserUpdateRequestDTO request = createUpdateRequest();
         request.setName("Sais Updated");
 
         when(userRepository.findById(10L))
@@ -208,18 +237,22 @@ class UserServiceTest {
         assertEquals("Sais Updated", result.getName());
         assertEquals("sais@example.com", result.getEmail());
 
-        // Same email: duplicate check should not execute.
+        // Password must remain unchanged.
+        assertEquals("existing-hash", existingUser.getPassword());
+
         verify(userRepository, never())
                 .existsByEmailIgnoreCase(anyString());
 
         verify(userRepository).save(existingUser);
+        verifyNoInteractions(passwordEncoder);
     }
 
     @Test
     void shouldUpdateUser_whenNewEmailIsUnique() {
 
         User existingUser = createUser();
-        UserRequestDTO request = createUserRequest();
+
+        UserUpdateRequestDTO request = createUpdateRequest();
 
         request.setName("Sais Updated");
         request.setEmail("new@example.com");
@@ -248,7 +281,8 @@ class UserServiceTest {
     void shouldThrowDuplicateEmailException_whenUpdatingWithExistingEmail() {
 
         User existingUser = createUser();
-        UserRequestDTO request = createUserRequest();
+
+        UserUpdateRequestDTO request = createUpdateRequest();
 
         request.setEmail("another@example.com");
 
@@ -271,7 +305,7 @@ class UserServiceTest {
     @Test
     void shouldThrowResourceNotFoundException_whenUpdatingMissingUser() {
 
-        UserRequestDTO request = createUserRequest();
+        UserUpdateRequestDTO request = createUpdateRequest();
 
         when(userRepository.findById(10L))
                 .thenReturn(Optional.empty());

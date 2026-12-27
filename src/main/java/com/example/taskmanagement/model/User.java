@@ -1,8 +1,10 @@
+
 package com.example.taskmanagement.model;
 
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,15 +21,21 @@ public class User {
     private String name;
 
     @Column(nullable = false, unique = true)
-    private  String email;
+    private String email;
+
+    @Column(nullable = false, length = 100)
+    private String password;
+
     private LocalDateTime createdAt;
+
     private LocalDateTime updatedAt;
 
-    public User()
-    { }
+    public User() {
+    }
 
-    public User(Long id,String name, String email,LocalDateTime createdAt,LocalDateTime updatedAt)
-    {
+    public User(Long id, String name, String email,
+                LocalDateTime createdAt,
+                LocalDateTime updatedAt) {
         this.id = id;
         this.name = name;
         this.email = email;
@@ -36,8 +44,7 @@ public class User {
     }
 
     @PrePersist
-    public void onCreate()
-    {
+    public void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;
@@ -47,5 +54,4 @@ public class User {
     public void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
-
 }

@@ -37,6 +37,16 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
+      - name: Generate RSA keys for tests
+        run: |
+          mkdir -p secrets
+          openssl genpkey -algorithm RSA \
+            -pkeyopt rsa_keygen_bits:2048 \
+            -out secrets/private.pem
+          openssl pkey \
+            -in secrets/private.pem \
+            -pubout \
+            -out secrets/public.pem
       - name: Build, test and analyze with SonarQube
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -62,4 +62,15 @@ class MockEmailProviderTest {
 
         assertTrue(provider.hasSent("k4"));
     }
+
+    @Test
+    void handlesNullRecipientAndSubject() {
+        MockEmailProvider provider = new MockEmailProvider();
+
+        assertDoesNotThrow(
+                () -> provider.send("k5", null, null)
+        );
+
+        assertTrue(provider.hasSent("k5"));
+    }
 }
